@@ -1,0 +1,100 @@
+---
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import { SITE_CONFIG, toCanonicalUrl, type VaultEntry } from '../lib/content';
+
+interface Props {
+  entry: VaultEntry;
+  headings: MarkdownHeading[];
+}
+
+const { entry, headings } = Astro.props;
+const jumpItems = headings.filter((h) => h.depth === 2);
+---
+
+<BaseLayout
+  title={entry.data.title}
+  description={entry.data.description}
+  canonicalUrl={toCanonicalUrl(entry.data.permalink)}
+>
+  <div class="container-editorial cv-wrap">
+    <article data-pagefind-body>
+      <span data-pagefind-meta="section:About" class="sr-only">About</span>
+
+      <header class="cv-header">
+        <div>
+          <span class="eyebrow eyebrow--dot">{SITE_CONFIG.authorName}</span>
+          <h1 class="cv-title">Curriculum Vitae</h1>
+        </div>
+        <div class="cv-actions no-print">
+          <button type="button" id="cv-print-btn" class="btn-secondary">Print / Save PDF</button>
+        </div>
+      </header>
+
+      {jumpItems.length > 0 && (
+        <nav class="cv-jump-nav no-print" aria-label="CV sections" data-pagefind-ignore>
+          {jumpItems.map((h) => (
+            <a href={`#${h.slug}`} class="cv-jump-pill">{h.text}</a>
+          ))}
+        </nav>
+      )}
+
+      <div class="prose cv-page">
+        <slot />
+      </div>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .cv-wrap {
+    padding-block: clamp(2rem, 4.5vw, 3.25rem) 1rem;
+  }
+
+  .cv-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1.25rem;
+  }
+
+  .cv-title {
+    margin: 0.35rem 0 0;
+    font-size: clamp(2rem, 1.6rem + 1.5vw, 2.75rem);
+    line-height: 1.1;
+  }
+
+  .cv-jump-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 2rem;
+  }
+
+  .cv-jump-pill {
+    padding: 0.3rem 0.72rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: #364455;
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .cv-jump-pill:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-hover);
+  }
+</style>
+
+<script>
+  const printBtn = document.getElementById('cv-print-btn');
+  printBtn?.addEventListener('click', () => window.print());
+</script>

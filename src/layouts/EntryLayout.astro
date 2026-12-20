@@ -1,0 +1,196 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from './BaseLayout.astro';
+import { toCanonicalUrl, type VaultEntry } from '../lib/content';
+import { getVaultAssetImage } from '../lib/images';
+
+interface Props {
+  entry: VaultEntry;
+  canonicalUrl?: string;
+}
+
+const { entry, canonicalUrl } = Astro.props;
+const resolvedCanonical = canonicalUrl ?? toCanonicalUrl(entry.data.permalink);
+const isPrivacy = entry.data.permalink === 'privacy';
+const isAbout = entry.data.permalink === 'about';
+const isWelcome = entry.data.permalink === 'welcome';
+const heroImg = isWelcome || isAbout ? getVaultAssetImage(entry.data.bannerAsset) : undefined;
+const heroAlt = entry.data.title;
+const resolvedBanner = entry.data.banner;
+const ogType = entry.data.section === 'writing' || entry.data.section === 'notes' ? 'article' : 'website';
+---
+
+<BaseLayout
+  title={entry.data.title}
+  description={entry.data.description}
+  canonicalUrl={resolvedCanonical}
+  banner={resolvedBanner}
+  published={entry.data.published}
+  updated={entry.data.updated}
+  ogType={ogType}
+>
+  <div class="container-editorial page-wrap">
+    <article
+      class:list={[
+        'entry-article',
+        isPrivacy && 'entry-article--narrow',
+        isAbout && 'entry-article--about',
+      ]}
+      data-pagefind-body={isPrivacy ? undefined : ''}
+    >
+      {!isPrivacy && (
+        <span data-pagefind-meta="section:About" class="sr-only">About</span>
+      )}
+
+      <header class="entry-header">
+        {isWelcome && <span class="eyebrow eyebrow--dot">Public Workshop</span>}
+        {isAbout && <span class="eyebrow eyebrow--accent">About</span>}
+        {isPrivacy && <span class="eyebrow">Legal</span>}
+        <h1 class="entry-title">{entry.data.title}</h1>
+      </header>
+
+      {heroImg && (
+        <figure class="hero-banner-frame entry-hero">
+          <Image
+            src={heroImg}
+            alt={heroAlt}
+            width={1200}
+            height={675}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </figure>
+      )}
+
+      <div class:list={['prose', ...entry.data.cssclasses]}>
+        <slot />
+      </div>
+
+      {isAbout && (
+        <nav class="pathway-grid" aria-label="Next steps" data-pagefind-ignore>
+          <a href="/cv" class="pathway-card">
+            <span class="eyebrow">Full Record</span>
+            <strong>Curriculum Vitae →</strong>
+            <span class="pathway-desc">Education, leadership roles, teaching, coaching, and publications.</span>
+          </a>
+          <a href="/writing" class="pathway-card">
+            <span class="eyebrow">Essays</span>
+            <strong>Writing →</strong>
+            <span class="pathway-desc">Longer-form pieces on AI, pedagogy, and school leadership.</span>
+          </a>
+          <a href="/projects" class="pathway-card">
+            <span class="eyebrow">Shipped Tools</span>
+            <strong>Projects →</strong>
+            <span class="pathway-desc">Software, frameworks, and experiments documented in the workshop.</span>
+          </a>
+        </nav>
+      )}
+
+      {entry.data.tags.length > 0 && (
+        <div class="entry-tags" aria-label="Tags" data-pagefind-ignore>
+          {entry.data.tags.map((tag) => (
+            <span class="tag">#{tag}</span>
+          ))}
+        </div>
+      )}
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .page-wrap {
+    padding-block: clamp(2rem, 4.5vw, 3.25rem) 1rem;
+  }
+
+  .entry-header {
+    margin-bottom: 1.5rem;
+    max-width: var(--measure);
+  }
+
+  .entry-article--narrow .entry-header {
+    margin-inline: auto;
+  }
+
+  .entry-title {
+    margin: 0.4rem 0 0;
+    font-size: clamp(2rem, 1.6rem + 1.5vw, 2.75rem);
+    line-height: 1.12;
+  }
+
+  .entry-hero {
+    margin-bottom: 2.25rem;
+  }
+
+  .entry-article .prose {
+    margin-inline: auto;
+  }
+
+  .entry-article--about .entry-hero {
+    margin-bottom: 0.9rem;
+  }
+
+  .entry-article--about .prose :global(> p:first-child:has(img)) {
+    margin-top: 0;
+    margin-bottom: 1.85rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .entry-article--about .prose :global(> p:first-child:has(img) img),
+  .entry-article--about .prose :global(> p:first-child:has(img) br) {
+    display: none;
+  }
+
+  .pathway-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-top: 2.75rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .pathway-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    text-decoration: none;
+    color: var(--text);
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  }
+
+  .pathway-card:hover {
+    border-color: var(--accent);
+    background: var(--bg);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-2px);
+  }
+
+  .pathway-card strong {
+    color: var(--heading);
+    font-size: 1.02rem;
+  }
+
+  .pathway-desc {
+    font-size: 0.88rem;
+    line-height: 1.48;
+    color: var(--muted);
+  }
+
+  .entry-tags {
+    max-width: var(--measure);
+    margin-inline: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 2.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+</style>

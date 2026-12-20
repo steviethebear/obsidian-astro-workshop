@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-astro-publish",
+  "name": "Publish Workshop Site",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "One-click publish button for an Astro + Cloudflare static site synced from this vault.",
+  "author": "Your Name",
+  "isDesktopOnly": true
+}

@@ -1,0 +1,23 @@
+{
+  "name": "obsidian-astro-workshop",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "sync": "/usr/bin/python3 sync_from_vault.py",
+    "dev": "astro dev",
+    "build": "astro check && astro build && npx pagefind --site dist",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.11",
+    "@fontsource-variable/inter": "^5.3.2",
+    "astro": "^5.16.0",
+    "sharp": "^0.33.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "pagefind": "^1.6.0",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.0.0"
+  }
+}

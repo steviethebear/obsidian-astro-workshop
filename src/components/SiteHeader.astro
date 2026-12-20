@@ -1,0 +1,587 @@
+---
+import { Image } from 'astro:assets';
+import { SITE_CONFIG } from '../lib/content';
+import { getVaultAssetImage } from '../lib/images';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const logoImg = getVaultAssetImage(SITE_CONFIG.logoAsset || undefined);
+
+const navItems = [
+  { label: 'Writing', href: '/writing', match: '/writing' },
+  { label: 'Projects', href: '/projects', match: '/projects' },
+  { label: 'Notes', href: '/notes', match: '/notes' },
+  { label: 'About', href: '/about', match: '/about' },
+  { label: 'CV', href: '/cv', match: '/cv' },
+];
+
+function isExact(href: string): boolean {
+  const cleanCurrent = currentPath.replace(/\/+$/, '') || '/';
+  return cleanCurrent === href;
+}
+
+function isSectionActive(match: string): boolean {
+  const cleanCurrent = currentPath.replace(/\/+$/, '') || '/';
+  return cleanCurrent === match || cleanCurrent.startsWith(`${match}/`);
+}
+---
+
+<header class="site-header">
+  <div class="header-inner container-wide">
+    <a class="brand-lockup" href="/" aria-label={`${SITE_CONFIG.siteName} home`}>
+      {logoImg && (
+        <Image
+          src={logoImg}
+          alt=""
+          width={38}
+          height={38}
+          class="brand-logo"
+          loading="eager"
+          decoding="async"
+        />
+      )}
+      <span class="brand-text">
+        <span class="brand-name">{SITE_CONFIG.siteName}</span>
+        <span class="brand-author">{SITE_CONFIG.authorName}</span>
+      </span>
+    </a>
+
+    <nav class="primary-nav" aria-label="Primary">
+      <ul class="nav-list">
+        {navItems.map((item) => {
+          const exact = isExact(item.href);
+          const sectionActive = !exact && isSectionActive(item.match);
+          return (
+            <li>
+              <a
+                href={item.href}
+                aria-current={exact ? 'page' : undefined}
+                data-section-active={sectionActive ? 'true' : undefined}
+              >
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        id="search-open"
+        class="search-trigger"
+        aria-label={`Search ${SITE_CONFIG.siteName}`}
+        aria-haspopup="dialog"
+        aria-controls="search-modal"
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <span class="search-trigger-label">Search</span>
+        <kbd class="search-kbd">⌘K</kbd>
+      </button>
+
+      <button
+        type="button"
+        id="drawer-open"
+        class="menu-trigger"
+        aria-label="Menu"
+        aria-expanded="false"
+        aria-controls="mobile-drawer"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<dialog class="Drawer" id="mobile-drawer" aria-label="Site navigation">
+  <div class="Drawer-scroller">
+    <nav class="Drawer-sheet" aria-label="Mobile navigation">
+      <div class="Drawer-head">
+        <a class="brand-lockup" href="/">
+          {logoImg && (
+            <Image src={logoImg} alt="" width={32} height={32} class="brand-logo" loading="eager" />
+          )}
+          <span class="brand-text">
+            <span class="brand-name">{SITE_CONFIG.siteName}</span>
+            <span class="brand-author">{SITE_CONFIG.authorName}</span>
+          </span>
+        </a>
+        <button type="button" id="drawer-close" class="Drawer-close" aria-label="Close menu" autofocus>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" id="drawer-search-open" class="Drawer-search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <span>Search essays &amp; notes…</span>
+      </button>
+
+      <ul class="Drawer-links">
+        <li><a href="/" aria-current={isExact('/') ? 'page' : undefined}>Workshop Home</a></li>
+        <li><a href="/welcome" aria-current={isExact('/welcome') ? 'page' : undefined}>Welcome</a></li>
+        <li><a href="/writing" aria-current={isExact('/writing') ? 'page' : undefined} data-section-active={!isExact('/writing') && isSectionActive('/writing') ? 'true' : undefined}>Writing</a></li>
+        <li><a href="/projects" aria-current={isExact('/projects') ? 'page' : undefined} data-section-active={!isExact('/projects') && isSectionActive('/projects') ? 'true' : undefined}>Projects</a></li>
+        <li><a href="/notes" aria-current={isExact('/notes') ? 'page' : undefined} data-section-active={!isExact('/notes') && isSectionActive('/notes') ? 'true' : undefined}>Working Notes</a></li>
+        <li><a href="/about" aria-current={isExact('/about') ? 'page' : undefined}>About</a></li>
+        <li><a href="/cv" aria-current={isExact('/cv') ? 'page' : undefined}>Curriculum Vitae</a></li>
+      </ul>
+
+      <div class="Drawer-foot">
+        <a href="/rss.xml">RSS Feed</a>
+        <a href="/privacy">Privacy</a>
+      </div>
+    </nav>
+  </div>
+</dialog>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: var(--header-height);
+  }
+
+  .brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: var(--heading);
+    flex-shrink: 0;
+  }
+
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+    display: block;
+    object-fit: contain;
+    border: 0;
+    border-radius: 6px;
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .brand-name {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--heading);
+  }
+
+  .brand-author {
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+    margin-top: 0.1rem;
+  }
+
+  .primary-nav {
+    display: none;
+  }
+
+  .nav-list {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .nav-list a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.45rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: #364455;
+    text-decoration: none;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .nav-list a:hover {
+    color: var(--heading);
+    background: var(--surface);
+  }
+
+  .nav-list a[aria-current='page'],
+  .nav-list a[data-section-active='true'] {
+    color: var(--heading);
+    font-weight: 600;
+  }
+
+  .nav-list a[aria-current='page']::after,
+  .nav-list a[data-section-active='true']::after {
+    content: '';
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.15rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--rainbow);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  .search-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 2.25rem;
+    padding: 0 0.7rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .search-trigger:hover {
+    border-color: var(--accent);
+    color: var(--heading);
+    background: var(--bg);
+  }
+
+  .search-trigger-label {
+    display: none;
+  }
+
+  .search-kbd {
+    display: none;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.08rem 0.35rem;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--heading);
+    cursor: pointer;
+  }
+
+  .menu-trigger:hover {
+    background: var(--surface);
+  }
+
+  @media (min-width: 820px) {
+    .primary-nav {
+      display: block;
+    }
+
+    .search-trigger-label,
+    .search-kbd {
+      display: inline;
+    }
+
+    .menu-trigger {
+      display: none;
+    }
+  }
+
+  /* Mobile Navigation Drawer (Modern Web Guidance scroll-snap <dialog>) */
+  .Drawer {
+    --drawer-width: min(20rem, 82dvw, calc(100dvw - 24px));
+    --drawer-backdrop: 0;
+    inset: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+
+  .Drawer::backdrop {
+    background: #10203a;
+    opacity: calc(var(--drawer-backdrop) * 0.45);
+  }
+
+  .Drawer-scroller {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--drawer-width) 100%;
+    overflow-x: scroll;
+    overscroll-behavior: none;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+
+  .Drawer-scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .Drawer-scroller {
+      scroll-behavior: smooth;
+    }
+  }
+
+  .Drawer-scroller::after {
+    content: '';
+    scroll-snap-align: end;
+    scroll-initial-target: nearest;
+  }
+
+  .Drawer-sheet {
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    background: var(--bg);
+    color: var(--text);
+    overflow-y: auto;
+    scroll-snap-align: start;
+    scrollbar-width: none;
+    padding: 1.15rem 1.25rem 1.5rem;
+    border-right: 1px solid var(--border);
+    box-shadow: 8px 0 32px rgba(16, 32, 58, 0.14);
+  }
+
+  .Drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .Drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--heading);
+    cursor: pointer;
+  }
+
+  .Drawer-search {
+    margin-top: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.92rem;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .Drawer-links {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .Drawer-links a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    color: var(--heading);
+    font-size: 1rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .Drawer-links a:hover {
+    background: var(--surface);
+  }
+
+  .Drawer-links a[aria-current='page'],
+  .Drawer-links a[data-section-active='true'] {
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+    font-weight: 600;
+    border-left: 3px solid var(--accent);
+    padding-left: calc(0.75rem - 3px);
+  }
+
+  .Drawer-foot {
+    margin-top: auto;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 1.25rem;
+    font-size: 0.9rem;
+  }
+
+  .Drawer-foot a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .Drawer {
+      timeline-scope: --drawer-fade;
+      animation: fade-drawer-backdrop linear both;
+      animation-timeline: --drawer-fade;
+    }
+
+    .Drawer-scroller {
+      scroll-timeline: --drawer-fade x;
+    }
+
+    @property --drawer-backdrop {
+      syntax: '<number>';
+      inherits: true;
+      initial-value: 0;
+    }
+
+    @keyframes fade-drawer-backdrop {
+      0% {
+        --drawer-backdrop: 1;
+      }
+      100% {
+        --drawer-backdrop: 0;
+      }
+    }
+  }
+</style>
+
+<script>
+  const drawer = document.getElementById('mobile-drawer') as HTMLDialogElement | null;
+  const openBtn = document.getElementById('drawer-open') as HTMLButtonElement | null;
+  const closeBtn = document.getElementById('drawer-close') as HTMLButtonElement | null;
+  const drawerSearchBtn = document.getElementById('drawer-search-open') as HTMLButtonElement | null;
+
+  if (drawer && openBtn && closeBtn) {
+    const scroller = drawer.querySelector('.Drawer-scroller') as HTMLElement;
+    const sheet = drawer.querySelector('.Drawer-sheet') as HTMLElement;
+    let openSearchAfterClose = false;
+
+    const openDrawer = async () => {
+      drawer.showModal();
+      if (!CSS.supports('scroll-initial-target', 'nearest')) {
+        scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'instant' as ScrollBehavior });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
+      scroller.scrollTo({ left: 0, behavior: 'auto' });
+    };
+
+    const closeDrawer = () => {
+      if (!drawer.open) return;
+      scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
+    };
+
+    const visibleThreshold = 1 / Math.max(window.innerWidth, 1);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (!entry) return;
+        if (entry.intersectionRatio < visibleThreshold && drawer.open) {
+          drawer.close();
+          openBtn.setAttribute('aria-expanded', 'false');
+          if (openSearchAfterClose) {
+            openSearchAfterClose = false;
+            const searchBtn = document.getElementById('search-open');
+            searchBtn?.click();
+          }
+        }
+        if (entry.intersectionRatio === 1) {
+          openBtn.setAttribute('aria-expanded', 'true');
+        }
+      },
+      { root: drawer, threshold: [visibleThreshold, 1] }
+    );
+    observer.observe(sheet);
+
+    if (!CSS.supports('animation-timeline: scroll()')) {
+      scroller.addEventListener('scroll', () => {
+        const w = sheet.offsetWidth || 1;
+        const ratio = Math.max(0, Math.min(1, 1 - scroller.scrollLeft / w));
+        drawer.style.setProperty('--drawer-backdrop', String(ratio));
+      });
+    }
+
+    openBtn.addEventListener('click', openDrawer);
+    closeBtn.addEventListener('click', closeDrawer);
+
+    if (drawerSearchBtn) {
+      drawerSearchBtn.addEventListener('click', () => {
+        openSearchAfterClose = true;
+        closeDrawer();
+      });
+    }
+
+    drawer.addEventListener('click', (event) => {
+      if (!sheet.contains(event.target as Node)) closeDrawer();
+    });
+
+    drawer.addEventListener('cancel', (event) => {
+      if (event.cancelable) {
+        event.preventDefault();
+        closeDrawer();
+      }
+    });
+  }
+</script>

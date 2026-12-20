@@ -1,0 +1,797 @@
+---
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  clusterSlug,
+  getAllVaultEntries,
+  getBacklinksMap,
+  parseProjectsOverview,
+  parseWorthReadingItems,
+  SITE_CONFIG,
+  toCanonicalUrl,
+} from '../lib/content';
+import { getEditorialImage, getVaultAssetImage } from '../lib/images';
+
+const allEntries = await getAllVaultEntries();
+const backlinksMap = getBacklinksMap(allEntries);
+
+const writingEntries = (await getCollection('writing')).sort((a, b) =>
+  b.data.published.localeCompare(a.data.published)
+);
+const byPerm = new Map(allEntries.map((e) => [e.data.permalink, e]));
+
+const welcomeEntry = byPerm.get('welcome');
+const heroImg =
+  getVaultAssetImage(welcomeEntry?.data.bannerAsset) ??
+  getEditorialImage('welcome-banner.jpg');
+
+const nonReadingEssays = writingEntries.filter(
+  (e) => e.data.permalink !== SITE_CONFIG.readingListPermalink
+);
+const featuredEssay =
+  nonReadingEssays.find((e) => e.data.featured === true) ??
+  (SITE_CONFIG.featuredEssay ? byPerm.get(SITE_CONFIG.featuredEssay) : undefined) ??
+  nonReadingEssays[0];
+
+const companionWriting = nonReadingEssays
+  .filter((e) => e.data.permalink !== featuredEssay?.data.permalink)
+  .slice(0, 2);
+
+const worthReadingEntry = SITE_CONFIG.readingListPermalink
+  ? byPerm.get(SITE_CONFIG.readingListPermalink)
+  : undefined;
+const worthReadingImg = getVaultAssetImage(worthReadingEntry?.data.bannerAsset);
+const worthReadingItems = parseWorthReadingItems(worthReadingEntry?.body, 3);
+
+const projectsOverview = byPerm.get('projects');
+const projectEntries = allEntries.filter(
+  (e) => e.data.section === 'projects' && e.data.permalink !== 'projects'
+);
+const projectCards = parseProjectsOverview(projectsOverview?.body, projectEntries);
+
+const dynamicNoteLinks = (welcomeEntry?.data.outboundLinks ?? []).filter(
+  (l) => l.startsWith('notes/') && l !== 'notes'
+);
+const selectedNotes = (dynamicNoteLinks.length > 0
+  ? dynamicNoteLinks.map((p) => byPerm.get(p))
+  : allEntries.filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes').slice(0, 6)
+).filter((e): e is NonNullable<typeof e> => Boolean(e));
+
+const allNoteEntries = allEntries
+  .filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes')
+  .sort(
+    (a, b) =>
+      (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) ||
+      a.data.title.localeCompare(b.data.title)
+  );
+const totalNotes = allNoteEntries.length;
+
+const STACK_ACCENTS = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'];
+const clusterAccentMap = new Map<string, string>();
+for (const n of allNoteEntries) {
+  const cKey = clusterSlug(n.data.cluster ?? 'More Notes');
+  if (!clusterAccentMap.has(cKey)) {
+    clusterAccentMap.set(cKey, STACK_ACCENTS[clusterAccentMap.size % STACK_ACCENTS.length]);
+  }
+}
+const getNoteAccent = (cluster: string | undefined): string =>
+  clusterAccentMap.get(clusterSlug(cluster ?? 'More Notes')) ?? STACK_ACCENTS[0];
+
+const featuredImg = featuredEssay ? getVaultAssetImage(featuredEssay.data.bannerAsset) : undefined;
+---
+
+<BaseLayout
+  title={SITE_CONFIG.siteName}
+  description={SITE_CONFIG.siteDescription}
+  canonicalUrl={toCanonicalUrl('/')}
+  banner={welcomeEntry?.data.banner}
+>
+  <div class="container-wide home-wrap">
+    <!-- Hero Section -->
+    <section class="home-hero">
+      <div class="hero-copy">
+        <span class="eyebrow eyebrow--dot">Public Workshop</span>
+        <h1 class="hero-title">{SITE_CONFIG.authorName}</h1>
+        <p class="hero-role">{SITE_CONFIG.authorRole}</p>
+        <p class="hero-lead">
+          {SITE_CONFIG.siteDescription}
+        </p>
+        <div class="hero-actions">
+          <a href="/welcome" class="btn-primary">Welcome to the Workshop →</a>
+          <a href="/about" class="btn-secondary">About Me</a>
+          <a href="/cv" class="btn-secondary">CV</a>
+        </div>
+      </div>
+
+      {heroImg && (
+        <figure class="hero-banner-frame hero-art">
+          <Image
+            src={heroImg}
+            alt="Editorial illustration of a workshop desk with notebook, fountain pen, compass, and teacup"
+            width={1200}
+            height={675}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </figure>
+      )}
+    </section>
+
+    <!-- Featured Writing -->
+    {featuredEssay && (
+      <section class="home-section" aria-labelledby="writing-heading">
+        <div class="section-head">
+          <h2 id="writing-heading">Essays</h2>
+          <a href="/writing" class="section-head-link">All Writing →</a>
+        </div>
+
+        <a href={`/${featuredEssay.data.permalink}`} class="featured-card">
+          {featuredImg && (
+            <div class="featured-media">
+              <Image
+                src={featuredImg}
+                alt={`${featuredEssay.data.title} illustration`}
+                width={1000}
+                height={563}
+                loading="eager"
+              />
+            </div>
+          )}
+          <div class="featured-body">
+            <span class="badge badge--cobalt">Featured Essay</span>
+            <h3 class="featured-title">{featuredEssay.data.title}</h3>
+            {featuredEssay.data.description && (
+              <p class="featured-desc">{featuredEssay.data.description}</p>
+            )}
+            <span class="featured-meta">
+              {featuredEssay.data.readingTime} min read · Read essay →
+            </span>
+          </div>
+        </a>
+
+        {companionWriting.length > 0 && (
+          <div class="companion-grid">
+            {companionWriting.map((item) => {
+              const img = getVaultAssetImage(item.data.bannerAsset);
+              return (
+                <a href={`/${item.data.permalink}`} class="essay-card">
+                  {img && (
+                    <div class="essay-card-media">
+                      <Image
+                        src={img}
+                        alt={`${item.data.title} illustration`}
+                        width={640}
+                        height={360}
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
+                  <div class="essay-card-body">
+                    <span class="badge badge--cobalt">Essay</span>
+                    <h3 class="essay-card-title">{item.data.title}</h3>
+                    {item.data.description && (
+                      <p class="essay-card-desc">{item.data.description}</p>
+                    )}
+                    <span class="essay-card-cta">{item.data.readingTime} min read →</span>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    )}
+
+    <!-- Active Projects -->
+    <section class="home-section" aria-labelledby="projects-heading">
+      <div class="section-head">
+        <h2 id="projects-heading">What I'm Building</h2>
+        <a href="/projects" class="section-head-link">All Projects →</a>
+      </div>
+
+      <div class="projects-grid">
+        {projectCards.map((item) => {
+          const entry = item.entry;
+          const shot = getVaultAssetImage(item.imageAsset);
+          return (
+            <a href={`/${entry.data.permalink}`} class="project-card">
+              {shot && (
+                <div class="project-card-media">
+                  <Image
+                    src={shot}
+                    alt={`${entry.data.title} screenshot`}
+                    width={640}
+                    height={400}
+                    loading="lazy"
+                  />
+                </div>
+              )}
+              <div class="project-card-body">
+                <span class="eyebrow eyebrow--accent">{item.role}</span>
+                <h3 class="project-card-title">{entry.data.title}</h3>
+                <p class="project-card-desc">{item.summary}</p>
+                <span class="project-card-cta">Explore project →</span>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+
+    <!-- Selected Working Notes -->
+    <section class="home-section" aria-labelledby="notes-heading">
+      <div class="section-head">
+        <h2 id="notes-heading">Selected Working Notes</h2>
+        <a href="/notes" class="section-head-link">Browse All {totalNotes} Notes →</a>
+      </div>
+
+      <div class="notes-preview-grid">
+        {selectedNotes.map((note) => {
+          const inCount = (backlinksMap.get(note.data.permalink) ?? []).length;
+          const outCount = note.data.connections.length;
+          const accent = getNoteAccent(note.data.cluster);
+          return (
+            <a
+              href={`/${note.data.permalink}`}
+              class="note-preview-card"
+              style={`--note-accent: ${accent};`}
+            >
+              {note.data.cluster && <span class="note-cluster">{note.data.cluster}</span>}
+              <h3 class="note-preview-title">{note.data.title}</h3>
+              {note.data.description && <p class="note-preview-desc">{note.data.description}</p>}
+              <span class="note-preview-meta">
+                {outCount + inCount > 0 ? `${outCount} out · ${inCount} in` : 'Working note'}
+              </span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+
+    <!-- Worth Reading -->
+    {worthReadingEntry && (
+      <section class="home-section" aria-labelledby="worth-reading-heading">
+        <div class="section-head">
+          <h2 id="worth-reading-heading">Worth Reading</h2>
+          <a href={`/${SITE_CONFIG.readingListPermalink}`} class="section-head-link">Full Reading List →</a>
+        </div>
+
+        <div class="worth-reading-shelf">
+          <a href={`/${SITE_CONFIG.readingListPermalink}`} class="wr-intro">
+            {worthReadingImg && (
+              <div class="wr-media">
+                <Image
+                  src={worthReadingImg}
+                  alt="Editorial illustration of an illuminated reading chair"
+                  width={640}
+                  height={360}
+                  loading="lazy"
+                />
+              </div>
+            )}
+            <span class="badge badge--warm">Living Shelf</span>
+            <p class="wr-tagline">Articles, essays, books, and ideas that stuck with me.</p>
+            <span class="wr-cta">Browse all notes &amp; links →</span>
+          </a>
+
+          {worthReadingItems.length > 0 && (
+            <ul class="wr-list">
+              {worthReadingItems.map((item) => (
+                <li class="wr-item">
+                  <div class="wr-item-head">
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="wr-item-link"
+                    >
+                      {item.title}
+                    </a>
+                    {item.author && <span class="wr-item-author">— {item.author}</span>}
+                  </div>
+                  {item.note && <p class="wr-item-note">{item.note}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .home-wrap {
+    padding-block: clamp(2rem, 4.5vw, 3.75rem) 1rem;
+    overflow-x: clip;
+  }
+
+  /* Hero */
+  .home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: clamp(1.75rem, 4vw, 3.5rem);
+    align-items: center;
+    padding-bottom: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .hero-title {
+    margin: 0.5rem 0 0;
+    font-size: clamp(2.4rem, 1.8rem + 2.5vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+
+  .hero-role {
+    margin: 0.5rem 0 0;
+    font-size: clamp(1.06rem, 0.98rem + 0.35vw, 1.24rem);
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: -0.01em;
+  }
+
+  .hero-lead {
+    margin: 1rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.65;
+    color: #364455;
+    max-width: 44ch;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 1.5rem;
+  }
+
+  /* Sections */
+  .home-section {
+    margin-top: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  /* Featured Essay */
+  .featured-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 2.25rem);
+    align-items: center;
+    padding: clamp(1rem, 2.2vw, 1.5rem);
+    border-radius: var(--radius-lg);
+    border: 1px solid #e6dfd1;
+    background: var(--paper-warm);
+    box-shadow: var(--shadow-sm);
+    text-decoration: none;
+    color: var(--text);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+
+  .featured-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--accent);
+  }
+
+  .featured-media {
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: var(--bg);
+    border: 1px solid #e2dacb;
+  }
+
+  .featured-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .featured-title {
+    margin: 0.65rem 0 0;
+    font-size: clamp(1.5rem, 1.25rem + 0.8vw, 2.05rem);
+    line-height: 1.16;
+    color: var(--heading);
+  }
+
+  .featured-desc {
+    margin: 0.75rem 0 0;
+    font-size: 0.98rem;
+    line-height: 1.62;
+    color: #364455;
+  }
+
+  .featured-meta {
+    display: inline-block;
+    margin-top: 1.1rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  /* Companion Row */
+  .companion-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .essay-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    text-decoration: none;
+    color: var(--text);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  }
+
+  .essay-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--accent);
+  }
+
+  .essay-card-media {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--paper-warm);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .essay-card-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .essay-card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.05rem 1.15rem 1.15rem;
+  }
+
+  .essay-card-title {
+    margin: 0.55rem 0 0;
+    font-size: 1.12rem;
+    line-height: 1.28;
+    color: var(--heading);
+  }
+
+  .essay-card-desc {
+    margin: 0.5rem 0 0;
+    font-size: 0.89rem;
+    line-height: 1.54;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .essay-card-cta {
+    margin-top: auto;
+    padding-top: 0.9rem;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  /* Projects Grid */
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+
+  .project-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    text-decoration: none;
+    color: var(--text);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  }
+
+  .project-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--accent);
+  }
+
+  .project-card-media {
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .project-card-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .project-card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 1.1rem 1.2rem 1.2rem;
+  }
+
+  .project-card-title {
+    margin: 0.4rem 0 0;
+    font-size: 1.2rem;
+    color: var(--heading);
+  }
+
+  .project-card-desc {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    line-height: 1.56;
+    color: var(--muted);
+  }
+
+  .project-card-cta {
+    margin-top: auto;
+    padding-top: 0.95rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  /* Notes Preview Grid — slightly off-kilter index cards matching /notes */
+  .notes-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem 1.35rem;
+    padding: 0.45rem 0.3rem 0.65rem;
+  }
+
+  .note-preview-card {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    padding: 1.15rem 1.2rem;
+    border-radius: var(--radius-md);
+    border: 1px solid #d4dce6;
+    border-top: 3px solid var(--note-accent, var(--accent));
+    background-color: #ffffff;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 1.65rem,
+      rgba(212, 220, 230, 0.24) 1.65rem,
+      rgba(212, 220, 230, 0.24) calc(1.65rem + 1px)
+    );
+    background-position: 0 2.5rem;
+    box-shadow: 0 4px 14px rgba(16, 32, 58, 0.07);
+    text-decoration: none;
+    color: var(--text);
+    transform: translate(var(--card-x, 0px), var(--card-y, 0px)) rotate(var(--card-rot, 0deg));
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    will-change: transform;
+  }
+
+  .note-preview-card:nth-child(6n + 1) { --card-rot: -1.1deg; --card-x: -1px; --card-y: 2px; }
+  .note-preview-card:nth-child(6n + 2) { --card-rot: 0.95deg; --card-x: 2px; --card-y: -4px; }
+  .note-preview-card:nth-child(6n + 3) { --card-rot: -0.75deg; --card-x: -2px; --card-y: 4px; }
+  .note-preview-card:nth-child(6n + 4) { --card-rot: 1.2deg; --card-x: 1px; --card-y: -2px; }
+  .note-preview-card:nth-child(6n + 5) { --card-rot: -0.95deg; --card-x: -1px; --card-y: 3px; }
+  .note-preview-card:nth-child(6n + 6) { --card-rot: 0.8deg; --card-x: 2px; --card-y: -3px; }
+
+  .note-preview-card:hover,
+  .note-preview-card:focus-visible {
+    z-index: 4;
+    transform: translate(0, -3px) rotate(0deg) scale(1.012);
+    box-shadow: 0 12px 26px rgba(16, 32, 58, 0.12);
+    border-color: var(--note-accent, var(--accent));
+  }
+
+  .note-cluster {
+    font-size: 0.69rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--note-accent, var(--muted));
+  }
+
+  .note-preview-title {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.32;
+    color: var(--heading);
+  }
+
+  .note-preview-desc {
+    margin: 0.1rem 0 0;
+    font-size: 0.87rem;
+    line-height: 1.5;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .note-preview-meta {
+    margin-top: auto;
+    padding-top: 0.65rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  /* Worth Reading Shelf */
+  .worth-reading-shelf {
+    display: grid;
+    grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 2.25rem);
+    align-items: start;
+    padding: clamp(1.1rem, 2.5vw, 1.6rem);
+    border-radius: var(--radius-lg);
+    border: 1px solid #e6dfd1;
+    background: var(--paper-warm);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .wr-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: var(--text);
+  }
+
+  .wr-media {
+    width: 100%;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border: 1px solid #e2dacb;
+    background: var(--bg);
+  }
+
+  .wr-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .wr-tagline {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.54;
+    color: #364455;
+  }
+
+  .wr-cta {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .wr-intro:hover .wr-cta {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .wr-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .wr-item {
+    padding: 0.9rem 1.05rem;
+    border-radius: var(--radius-md);
+    border: 1px solid #e6dfd1;
+    background: var(--bg);
+  }
+
+  .wr-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.45rem;
+    line-height: 1.35;
+  }
+
+  .wr-item-link {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--external);
+    text-decoration: underline;
+    text-decoration-color: rgba(201, 59, 46, 0.32);
+    text-underline-offset: 3px;
+  }
+
+  .wr-item-link:hover {
+    color: var(--external-hover);
+    text-decoration-color: var(--external-hover);
+  }
+
+  .wr-item-author {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .wr-item-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.89rem;
+    line-height: 1.54;
+    color: #465363;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  @media (max-width: 960px) {
+    .home-hero,
+    .featured-card,
+    .worth-reading-shelf {
+      grid-template-columns: 1fr;
+    }
+
+    .companion-grid,
+    .projects-grid,
+    .notes-preview-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 620px) {
+    .companion-grid,
+    .projects-grid,
+    .notes-preview-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .notes-preview-grid {
+      gap: 1.35rem;
+      padding: 0.35rem 0.35rem 0.5rem;
+    }
+
+    .note-preview-card:nth-child(6n + 1) { --card-rot: -0.75deg; --card-x: -1px; --card-y: 0px; }
+    .note-preview-card:nth-child(6n + 2) { --card-rot: 0.65deg; --card-x: 1px; --card-y: 0px; }
+    .note-preview-card:nth-child(6n + 3) { --card-rot: -0.55deg; --card-x: -1px; --card-y: 0px; }
+    .note-preview-card:nth-child(6n + 4) { --card-rot: 0.8deg; --card-x: 1px; --card-y: 0px; }
+    .note-preview-card:nth-child(6n + 5) { --card-rot: -0.7deg; --card-x: -1px; --card-y: 0px; }
+    .note-preview-card:nth-child(6n + 6) { --card-rot: 0.55deg; --card-x: 1px; --card-y: 0px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .note-preview-card {
+      transition: none;
+    }
+
+    .note-preview-card:hover,
+    .note-preview-card:focus-visible {
+      transform: translate(var(--card-x, 0px), var(--card-y, 0px)) rotate(var(--card-rot, 0deg));
+    }
+  }
+</style>

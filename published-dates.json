@@ -1,0 +1,50 @@
+{
+  "about": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "cv": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "notes": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "notes/atomic-notes-stay-useful-when-they-link-out": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "notes/keep-private-drafts-outside-publish-folders": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "notes/static-sites-beat-fragile-cms-stacks": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "privacy": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "projects": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "projects/sample-project": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "welcome": {
+    "published": "2026-12-20",
+    "source": "birthtime"
+  },
+  "writing/welcome-essay": {
+    "published": "2026-01-15",
+    "source": "frontmatter"
+  },
+  "writing/worth-reading": {
+    "published": "2026-02-01",
+    "source": "frontmatter"
+  }
+}

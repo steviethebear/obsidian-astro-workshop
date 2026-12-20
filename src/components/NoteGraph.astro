@@ -1,0 +1,545 @@
+---
+import type { NoteGraphData } from '../lib/content';
+
+interface Props {
+  graph: NoteGraphData;
+}
+
+const { graph } = Astro.props;
+const nodeCount = graph.nodes.length;
+const edgeCount = graph.edges.length;
+
+const legendMap = new Map(graph.nodes.map((n) => [n.kind, { kind: n.kind, color: n.color }]));
+const legendItems = Array.from(legendMap.values()).sort((a, b) => {
+  const rank = (kind: string) => (kind === 'Essay' ? 1 : kind === 'Project' ? 2 : 0);
+  return rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind);
+});
+---
+
+{nodeCount > 1 && (
+  <section class="note-graph-section" aria-labelledby="note-graph-heading" data-pagefind-ignore>
+    <div class="section-head">
+      <h2 id="note-graph-heading">Note Graph</h2>
+      <span class="note-graph-meta">
+        {`${nodeCount} notes & essays · ${edgeCount} connections`}
+      </span>
+    </div>
+
+    <div class="note-graph-card">
+      <header class="note-graph-head">
+        <div class="note-graph-legend" aria-label="Graph color legend">
+          {legendItems.map((item) => (
+            <span class="legend-chip">
+              <span class="legend-dot" style={`background: ${item.color};`} aria-hidden="true"></span>
+              <span>{item.kind}</span>
+            </span>
+          ))}
+        </div>
+      </header>
+
+      <div class="note-graph-canvas" data-note-graph>
+        <script type="application/json" data-graph-json set:html={JSON.stringify(graph)} />
+        <svg
+          class="note-graph-svg"
+          viewBox="0 0 960 450"
+          role="img"
+          aria-label="Interactive Obsidian-style connection graph of all working notes"
+        >
+          <g data-graph-edges></g>
+          <g data-graph-nodes></g>
+        </svg>
+        <div class="note-graph-footer">
+          <span class="note-graph-status" data-graph-status>
+            Hover a node to trace its links · Drag to arrange · Click to open
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .note-graph-section {
+    margin-top: clamp(2.75rem, 5vw, 3.75rem);
+  }
+
+  .note-graph-meta {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note-graph-card {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-strong);
+    background: #fcfaf5;
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .note-graph-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+    padding: 0.8rem clamp(1rem, 3vw, 1.5rem);
+    border-bottom: 1px solid #e6dfd1;
+    background: var(--paper-warm);
+  }
+
+  .note-graph-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.95rem;
+  }
+
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: #465363;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .note-graph-canvas {
+    position: relative;
+    background-color: #fcfaf5;
+    background-image: radial-gradient(rgba(16, 32, 58, 0.085) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .note-graph-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 290px;
+    max-height: 480px;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .note-graph-footer {
+    padding: 0.52rem clamp(1rem, 3vw, 1.5rem);
+    border-top: 1px solid #ece6da;
+    background: rgba(250, 247, 240, 0.9);
+  }
+
+  .note-graph-status {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .note-graph-svg :global(.graph-edge) {
+    stroke: #c4ccd8;
+    stroke-width: 1.35;
+    stroke-opacity: 0.75;
+    stroke-linecap: round;
+    transition: stroke 0.16s ease, stroke-opacity 0.16s ease, stroke-width 0.16s ease;
+  }
+
+  .note-graph-svg :global(.graph-edge.is-highlighted) {
+    stroke: #0b6bcb;
+    stroke-width: 2.2;
+    stroke-opacity: 0.95;
+  }
+
+  .note-graph-svg :global(.graph-edge.is-dimmed) {
+    stroke-opacity: 0.14;
+  }
+
+  .note-graph-svg :global(.graph-node) {
+    cursor: grab;
+    transition: opacity 0.16s ease;
+  }
+
+  .note-graph-svg :global(.graph-node:active) {
+    cursor: grabbing;
+  }
+
+  .note-graph-svg :global(.graph-node.is-dimmed) {
+    opacity: 0.22;
+  }
+
+  .note-graph-svg :global(.graph-node-dot) {
+    stroke: #ffffff;
+    stroke-width: 2;
+    transition: stroke 0.15s ease;
+  }
+
+  .note-graph-svg :global(.graph-node:hover .graph-node-dot),
+  .note-graph-svg :global(.graph-node:focus-visible .graph-node-dot),
+  .note-graph-svg :global(.graph-node.is-focused .graph-node-dot) {
+    stroke: #0f172a;
+    stroke-width: 2.4;
+  }
+
+  .note-graph-svg :global(.graph-node-label) {
+    font-family: var(--font-sans, system-ui, sans-serif);
+    font-size: 10.5px;
+    font-weight: 500;
+    fill: #334155;
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: #fcfaf5;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    pointer-events: none;
+    transition: fill 0.15s ease, font-weight 0.15s ease;
+  }
+
+  .note-graph-svg :global(.graph-node.is-focused .graph-node-label),
+  .note-graph-svg :global(.graph-node:hover .graph-node-label) {
+    fill: #0f172a;
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  interface GraphNodeData {
+    id: string;
+    title: string;
+    href: string;
+    kind: string;
+    clusterKey: string;
+    color: string;
+    degree: number;
+  }
+
+  interface GraphEdgeData {
+    source: string;
+    target: string;
+  }
+
+  interface SimNode extends GraphNodeData {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    r: number;
+    anchorX: number;
+    anchorY: number;
+    el?: SVGGElement;
+  }
+
+  interface SimEdge {
+    a: SimNode;
+    b: SimNode;
+    el?: SVGLineElement;
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const WIDTH = 960;
+  const HEIGHT = 450;
+  const CX = WIDTH / 2;
+  const CY = HEIGHT / 2;
+  const PAD_X = 88;
+  const PAD_Y = 38;
+  const DEFAULT_STATUS = 'Hover a node to trace its links · Drag to arrange · Click to open';
+
+  function truncateLabel(text: string, max = 25): string {
+    return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-note-graph]').forEach((container) => {
+    const jsonEl = container.querySelector<HTMLScriptElement>('[data-graph-json]');
+    const svg = container.querySelector<SVGSVGElement>('.note-graph-svg');
+    const edgesGroup = container.querySelector<SVGGElement>('[data-graph-edges]');
+    const nodesGroup = container.querySelector<SVGGElement>('[data-graph-nodes]');
+    const statusEl = container.querySelector<HTMLElement>('[data-graph-status]');
+    if (!jsonEl?.textContent || !svg || !edgesGroup || !nodesGroup) return;
+
+    const raw = JSON.parse(jsonEl.textContent) as {
+      nodes: GraphNodeData[];
+      edges: GraphEdgeData[];
+    };
+
+    const clusterCounts = new Map<string, number>();
+    const clusterKeys: string[] = [];
+    raw.nodes.forEach((n) => {
+      if (!clusterCounts.has(n.clusterKey)) clusterKeys.push(n.clusterKey);
+      clusterCounts.set(n.clusterKey, (clusterCounts.get(n.clusterKey) ?? 0) + 1);
+    });
+    const clusterAnchors = new Map<string, { x: number; y: number }>();
+    clusterKeys.forEach((key, cIdx) => {
+      const theta = (cIdx / Math.max(clusterKeys.length, 1)) * Math.PI * 2 - Math.PI * 0.75;
+      clusterAnchors.set(key, {
+        x: CX + Math.cos(theta) * 210,
+        y: CY + Math.sin(theta) * 105,
+      });
+    });
+    const clusterSeen = new Map<string, number>();
+
+    const simNodes: SimNode[] = raw.nodes.map((n) => {
+      const anchor = clusterAnchors.get(n.clusterKey) ?? { x: CX, y: CY };
+      const idx = clusterSeen.get(n.clusterKey) ?? 0;
+      clusterSeen.set(n.clusterKey, idx + 1);
+      const count = clusterCounts.get(n.clusterKey) ?? 1;
+      const angle = (idx / Math.max(count, 1)) * Math.PI * 2 - Math.PI / 2;
+      const spread = count <= 1 ? 0 : 72 + (idx % 2) * 26;
+      const r = Math.min(11, 5.5 + Math.sqrt(Math.max(n.degree, 0)) * 1.9);
+
+      return {
+        ...n,
+        x: Math.max(PAD_X, Math.min(WIDTH - PAD_X, anchor.x + Math.cos(angle) * spread)),
+        y: Math.max(PAD_Y, Math.min(HEIGHT - PAD_Y - 14, anchor.y + Math.sin(angle) * (spread * 0.72))),
+        vx: 0,
+        vy: 0,
+        r,
+        anchorX: anchor.x,
+        anchorY: anchor.y,
+      };
+    });
+
+    const nodeById = new Map(simNodes.map((n) => [n.id, n]));
+    const simEdges: SimEdge[] = raw.edges
+      .map((e) => {
+        const a = nodeById.get(e.source);
+        const b = nodeById.get(e.target);
+        return a && b ? { a, b } : null;
+      })
+      .filter((e): e is SimEdge => Boolean(e));
+
+    const adjacency = new Map<string, Set<string>>();
+    simNodes.forEach((n) => adjacency.set(n.id, new Set([n.id])));
+    simEdges.forEach((e) => {
+      adjacency.get(e.a.id)?.add(e.b.id);
+      adjacency.get(e.b.id)?.add(e.a.id);
+    });
+
+    let draggedNode: SimNode | null = null;
+
+    const tick = (alpha = 0.25) => {
+      // Repulsion between all node pairs (stronger horizontally so labels breathe)
+      for (let i = 0; i < simNodes.length; i += 1) {
+        for (let j = i + 1; j < simNodes.length; j += 1) {
+          const n1 = simNodes[i];
+          const n2 = simNodes[j];
+          const dx = n2.x - n1.x;
+          const dy = (n2.y - n1.y) * 1.35;
+          const distSq = dx * dx + dy * dy + 1;
+          const dist = Math.sqrt(distSq);
+          const force = (7600 / distSq) * alpha;
+          const fx = (dx / dist) * force;
+          const fy = (dy / dist) * force;
+          if (n1 !== draggedNode) {
+            n1.vx -= fx;
+            n1.vy -= fy;
+          }
+          if (n2 !== draggedNode) {
+            n2.vx += fx;
+            n2.vy += fy;
+          }
+        }
+      }
+
+      // Spring attraction along edges
+      for (const edge of simEdges) {
+        const dx = edge.b.x - edge.a.x;
+        const dy = edge.b.y - edge.a.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const sameCluster = edge.a.clusterKey === edge.b.clusterKey;
+        const ideal = sameCluster ? 148 : 210;
+        const strength = sameCluster ? 0.026 : 0.013;
+        const diff = (dist - ideal) * strength * alpha;
+        const fx = (dx / dist) * diff;
+        const fy = (dy / dist) * diff;
+        if (edge.a !== draggedNode) {
+          edge.a.vx += fx;
+          edge.a.vy += fy;
+        }
+        if (edge.b !== draggedNode) {
+          edge.b.vx -= fx;
+          edge.b.vy -= fy;
+        }
+      }
+
+      // Gentle cluster anchor & viewport gravity
+      for (const n of simNodes) {
+        if (n === draggedNode) continue;
+        n.vx += (n.anchorX - n.x) * 0.0032 * alpha;
+        n.vy += (n.anchorY - n.y) * 0.0045 * alpha;
+        n.vx += (CX - n.x) * 0.0012 * alpha;
+        n.vy += (CY - n.y) * 0.0018 * alpha;
+        n.vx *= 0.8;
+        n.vy *= 0.8;
+        n.x = Math.max(PAD_X, Math.min(WIDTH - PAD_X, n.x + n.vx));
+        n.y = Math.max(PAD_Y, Math.min(HEIGHT - PAD_Y - 14, n.y + n.vy));
+      }
+    };
+
+    // Pre-settle synchronously so the graph opens calm and readable
+    for (let i = 0; i < 110; i += 1) {
+      tick(0.32);
+    }
+
+    simEdges.forEach((edge) => {
+      const line = document.createElementNS(SVG_NS, 'line');
+      line.classList.add('graph-edge');
+      edge.el = line;
+      edgesGroup.appendChild(line);
+    });
+
+    const setHighlight = (focusId: string | null) => {
+      if (!focusId) {
+        simNodes.forEach((n) => n.el?.classList.remove('is-dimmed', 'is-focused'));
+        simEdges.forEach((e) => e.el?.classList.remove('is-dimmed', 'is-highlighted'));
+        if (statusEl) statusEl.textContent = DEFAULT_STATUS;
+        return;
+      }
+
+      const connected = adjacency.get(focusId) ?? new Set([focusId]);
+      const focusedNode = nodeById.get(focusId);
+      if (statusEl && focusedNode) {
+        const linkCount = Math.max(0, connected.size - 1);
+        const linkWord = linkCount === 1 ? 'connection' : 'connections';
+        statusEl.textContent = `${focusedNode.kind} · ${focusedNode.title} (${linkCount} ${linkWord})`;
+      }
+
+      simNodes.forEach((n) => {
+        n.el?.classList.toggle('is-dimmed', !connected.has(n.id));
+        n.el?.classList.toggle('is-focused', n.id === focusId);
+      });
+      simEdges.forEach((e) => {
+        const hit = e.a.id === focusId || e.b.id === focusId;
+        e.el?.classList.toggle('is-highlighted', hit);
+        e.el?.classList.toggle('is-dimmed', !hit);
+      });
+    };
+
+    const renderPositions = () => {
+      simEdges.forEach((e) => {
+        if (!e.el) return;
+        e.el.setAttribute('x1', e.a.x.toFixed(1));
+        e.el.setAttribute('y1', e.a.y.toFixed(1));
+        e.el.setAttribute('x2', e.b.x.toFixed(1));
+        e.el.setAttribute('y2', e.b.y.toFixed(1));
+      });
+      simNodes.forEach((n) => {
+        if (!n.el) return;
+        n.el.setAttribute('transform', `translate(${n.x.toFixed(1)}, ${n.y.toFixed(1)})`);
+      });
+    };
+
+    let rafId = 0;
+    let relaxFrames = 0;
+    const animateRelax = () => {
+      if (relaxFrames <= 0 && !draggedNode) {
+        rafId = 0;
+        return;
+      }
+      tick(0.24);
+      renderPositions();
+      if (!draggedNode) relaxFrames -= 1;
+      rafId = window.requestAnimationFrame(animateRelax);
+    };
+
+    const kickRelax = (frames = 30) => {
+      relaxFrames = Math.max(relaxFrames, frames);
+      if (!rafId) rafId = window.requestAnimationFrame(animateRelax);
+    };
+
+    const toSvgCoords = (clientX: number, clientY: number) => {
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * WIDTH,
+        y: ((clientY - rect.top) / rect.height) * HEIGHT,
+      };
+    };
+
+    simNodes.forEach((node) => {
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.classList.add('graph-node');
+      g.setAttribute('tabindex', '0');
+      g.setAttribute('role', 'link');
+      g.setAttribute('aria-label', `Open ${node.title}`);
+
+      const titleTag = document.createElementNS(SVG_NS, 'title');
+      titleTag.textContent = `${node.title} (${node.kind})`;
+      g.appendChild(titleTag);
+
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.classList.add('graph-node-dot');
+      dot.setAttribute('r', node.r.toFixed(1));
+      dot.setAttribute('fill', node.color);
+      g.appendChild(dot);
+
+      const label = document.createElementNS(SVG_NS, 'text');
+      label.classList.add('graph-node-label');
+      label.setAttribute('y', String(Math.round(node.r + 13)));
+      label.textContent = truncateLabel(node.title);
+      g.appendChild(label);
+
+      g.addEventListener('pointerenter', () => setHighlight(node.id));
+      g.addEventListener('pointerleave', () => {
+        if (!draggedNode) setHighlight(null);
+      });
+      g.addEventListener('focus', () => setHighlight(node.id));
+      g.addEventListener('blur', () => setHighlight(null));
+
+      g.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          window.location.href = node.href;
+        }
+      });
+
+      g.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        g.setPointerCapture(event.pointerId);
+        draggedNode = node;
+        setHighlight(node.id);
+        const startX = event.clientX;
+        const startY = event.clientY;
+        let moved = false;
+
+        const onMove = (moveEvt: PointerEvent) => {
+          const dist = Math.hypot(moveEvt.clientX - startX, moveEvt.clientY - startY);
+          if (dist > 5) moved = true;
+          const pt = toSvgCoords(moveEvt.clientX, moveEvt.clientY);
+          node.x = Math.max(PAD_X, Math.min(WIDTH - PAD_X, pt.x));
+          node.y = Math.max(PAD_Y, Math.min(HEIGHT - PAD_Y - 14, pt.y));
+          node.vx = 0;
+          node.vy = 0;
+          renderPositions();
+          kickRelax(20);
+        };
+
+        const onUp = (upEvt: PointerEvent) => {
+          g.releasePointerCapture(upEvt.pointerId);
+          g.removeEventListener('pointermove', onMove);
+          g.removeEventListener('pointerup', onUp);
+          g.removeEventListener('pointercancel', onUp);
+          draggedNode = null;
+          kickRelax(25);
+          if (!moved) {
+            window.location.href = node.href;
+          }
+        };
+
+        g.addEventListener('pointermove', onMove);
+        g.addEventListener('pointerup', onUp);
+        g.addEventListener('pointercancel', onUp);
+      });
+
+      node.el = g;
+      nodesGroup.appendChild(g);
+    });
+
+    renderPositions();
+  });
+</script>

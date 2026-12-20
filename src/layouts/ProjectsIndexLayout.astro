@@ -1,0 +1,279 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from './BaseLayout.astro';
+import { parseProjectsOverview, toCanonicalUrl, type VaultEntry } from '../lib/content';
+import { getEditorialImage, getVaultAssetImage } from '../lib/images';
+
+interface Props {
+  entry: VaultEntry;
+  projects: VaultEntry[];
+}
+
+const { entry, projects } = Astro.props;
+const bannerImg = getEditorialImage('projects-banner.jpg');
+
+const orderedProjects = parseProjectsOverview(entry.body, projects);
+const archivedExperiments: Array<{ name: string; summary: string }> = [];
+---
+
+<BaseLayout
+  title="Projects"
+  description="Software, frameworks, and systems built and documented in public."
+  canonicalUrl={toCanonicalUrl(entry.data.permalink)}
+>
+  <div class="container-wide index-wrap">
+    <section class="index-hero">
+      <div class="index-hero-copy">
+        <span class="eyebrow eyebrow--dot">Shipped Systems</span>
+        <h1 class="index-title">Projects</h1>
+        <p class="index-lead">
+          Software, frameworks, and systems built and documented in public.
+        </p>
+      </div>
+      {bannerImg && (
+        <figure class="hero-banner-frame">
+          <Image
+            src={bannerImg}
+            alt="Projects banner illustration"
+            width={1200}
+            height={675}
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          />
+        </figure>
+      )}
+    </section>
+
+    <section class="projects-stack" aria-label="Active projects">
+      {orderedProjects.map((item, idx) => {
+        const project = item.entry;
+        const shot = getVaultAssetImage(item.imageAsset);
+        return (
+          <a
+            href={`/${project.data.permalink}`}
+            class:list={['showcase-card', idx % 2 === 1 && 'showcase-card--reverse']}
+          >
+            {shot && (
+              <div class="showcase-media">
+                <Image
+                  src={shot}
+                  alt={`${project.data.title} screenshot`}
+                  width={900}
+                  height={560}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                />
+              </div>
+            )}
+            <div class="showcase-body">
+              <div class="showcase-meta">
+                <span class="badge badge--cobalt">{item.role}</span>
+                {item.stack && <span class="showcase-stack">{item.stack}</span>}
+              </div>
+              <h2 class="showcase-title">{project.data.title}</h2>
+              <p class="showcase-desc">{item.summary || project.data.description}</p>
+              {project.data.tags.length > 0 && (
+                <div class="showcase-tags">
+                  {project.data.tags.slice(0, 4).map((tag) => (
+                    <span class="tag">#{tag}</span>
+                  ))}
+                </div>
+              )}
+              <span class="showcase-cta">Read project notes →</span>
+            </div>
+          </a>
+        );
+      })}
+    </section>
+
+    {archivedExperiments.length > 0 && (
+      <section class="archived-section" aria-labelledby="archived-heading">
+        <div class="section-head">
+          <h2 id="archived-heading">Archived Experiments</h2>
+        </div>
+        <p class="archived-intro">
+          Projects prototyped, learned from, and set aside:
+        </p>
+        <div class="archived-grid">
+          {archivedExperiments.map((exp) => (
+            <div class="archived-card">
+              <span class="badge badge--warm">Parked</span>
+              <h3>{exp.name}</h3>
+              <p>{exp.summary}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .index-wrap {
+    padding-block: clamp(2rem, 4.5vw, 3.5rem) 1rem;
+  }
+
+  .index-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: clamp(1.5rem, 3.5vw, 3rem);
+    align-items: center;
+    margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .index-title {
+    margin: 0.45rem 0 0;
+    font-size: clamp(2.2rem, 1.7rem + 2vw, 3.1rem);
+    line-height: 1.08;
+  }
+
+  .index-lead {
+    margin: 1rem 0 0;
+    font-size: 1.08rem;
+    line-height: 1.62;
+    color: var(--muted);
+    max-width: 44ch;
+  }
+
+  .ext-link {
+    color: var(--external);
+    text-decoration: underline;
+    text-decoration-color: rgba(201, 59, 46, 0.35);
+    text-underline-offset: 3px;
+  }
+
+  .projects-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+  }
+
+  .showcase-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 2.25rem);
+    align-items: center;
+    padding: clamp(1.1rem, 2.5vw, 1.6rem);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    box-shadow: var(--shadow-sm);
+    text-decoration: none;
+    color: var(--text);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+
+  .showcase-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--accent);
+  }
+
+  .showcase-card--reverse .showcase-media {
+    order: 2;
+  }
+
+  .showcase-media {
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    aspect-ratio: 16 / 10;
+  }
+
+  .showcase-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .showcase-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .showcase-stack {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .showcase-title {
+    margin: 0;
+    font-size: clamp(1.45rem, 1.25rem + 0.6vw, 1.85rem);
+    color: var(--heading);
+  }
+
+  .showcase-desc {
+    margin: 0.75rem 0 0;
+    font-size: 0.96rem;
+    line-height: 1.62;
+    color: #364455;
+  }
+
+  .showcase-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+    margin-top: 1rem;
+  }
+
+  .showcase-cta {
+    display: inline-block;
+    margin-top: 1.1rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .archived-section {
+    margin-top: clamp(3rem, 5vw, 4.25rem);
+  }
+
+  .archived-intro {
+    margin: 0 0 1.25rem;
+    color: var(--muted);
+    font-size: 0.96rem;
+  }
+
+  .archived-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .archived-card {
+    padding: 1.25rem 1.35rem;
+    border-radius: var(--radius-md);
+    border: 1px dashed var(--border-strong);
+    background: var(--paper-warm);
+  }
+
+  .archived-card h3 {
+    margin: 0.65rem 0 0.4rem;
+    font-size: 1.1rem;
+  }
+
+  .archived-card p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.58;
+    color: var(--muted);
+  }
+
+  @media (max-width: 860px) {
+    .index-hero,
+    .showcase-card {
+      grid-template-columns: 1fr;
+    }
+
+    .showcase-card--reverse .showcase-media {
+      order: 0;
+    }
+  }
+</style>

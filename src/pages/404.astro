@@ -1,0 +1,84 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { toCanonicalUrl } from '../lib/content';
+import { getEditorialImage } from '../lib/images';
+
+const spotImg = getEditorialImage('404-spot.jpg');
+---
+
+<BaseLayout title="Page not found" canonicalUrl={toCanonicalUrl('/404')} noindex={true}>
+  <div class="container-editorial not-found-wrap">
+    {spotImg && (
+      <figure class="spot-frame">
+        <Image
+          src={spotImg}
+          alt="Minimalist editorial illustration of a brass compass, rolled blueprint, and cobalt origami crane"
+          width={960}
+          height={540}
+          loading="eager"
+          fetchpriority="high"
+        />
+      </figure>
+    )}
+    <span class="eyebrow">404</span>
+    <h1>Page not found</h1>
+    <p>That page doesn't live here anymore. Try searching the workshop or jumping into a section below.</p>
+
+    <div class="nf-actions">
+      <button type="button" id="nf-search-btn" class="btn-primary">Search (⌘K)</button>
+      <a href="/" class="btn-secondary">Workshop Home</a>
+      <a href="/writing" class="btn-secondary">Writing</a>
+      <a href="/notes" class="btn-secondary">Working Notes</a>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .not-found-wrap {
+    padding-block: clamp(2.5rem, 6vw, 4.5rem) 2rem;
+    text-align: center;
+    max-width: 40rem;
+  }
+
+  .spot-frame {
+    margin: 0 auto 1.75rem;
+    max-width: 30rem;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    border: 1px solid #e6dfd1;
+    background: var(--paper-warm);
+  }
+
+  .spot-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .not-found-wrap h1 {
+    margin: 0.4rem 0 0;
+    font-size: clamp(1.9rem, 1.5rem + 1.5vw, 2.5rem);
+  }
+
+  .not-found-wrap p {
+    margin: 0.75rem auto 0;
+    color: var(--muted);
+    max-width: 42ch;
+    font-size: 1rem;
+  }
+
+  .nf-actions {
+    margin-top: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.65rem;
+  }
+</style>
+
+<script>
+  document.getElementById('nf-search-btn')?.addEventListener('click', () => {
+    document.getElementById('search-open')?.click();
+  });
+</script>

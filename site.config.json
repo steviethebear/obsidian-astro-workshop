@@ -1,0 +1,17 @@
+{
+  "siteName": "My Workshop",
+  "siteUrl": "https://example.com",
+  "authorName": "Your Name",
+  "authorRole": "Writer, Researcher, Builder",
+  "siteDescription": "Essays, working notes, and projects synced directly from Obsidian.",
+  "rssDescription": "New essays and notes from My Workshop.",
+  "vaultPath": "./sample-vault",
+  "logoAsset": "",
+  "umamiScriptUrl": "",
+  "umamiWebsiteId": "",
+  "readingListPermalink": "writing/worth-reading",
+  "featuredEssay": "writing/welcome-essay",
+  "obsidianPublishPlugin": {
+    "repoDir": "/absolute/path/to/obsidian-astro-workshop"
+  }
+}

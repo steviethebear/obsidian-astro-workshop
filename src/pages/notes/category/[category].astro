@@ -1,0 +1,451 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import {
+  getBacklinksMap,
+  clusterSlug,
+  getAllVaultEntries,
+  toCanonicalUrl,
+  type VaultEntry,
+} from '../../../lib/content';
+
+interface ClusterSummary {
+  name: string;
+  slug: string;
+  accent: string;
+  count: number;
+}
+
+interface Props {
+  clusterName: string;
+  clusterSlugValue: string;
+  accent: string;
+  notes: VaultEntry[];
+  allClusters: ClusterSummary[];
+  backlinksMap: Map<string, VaultEntry[]>;
+}
+
+export async function getStaticPaths() {
+  const STACK_ACCENTS = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'];
+  const allEntries = await getAllVaultEntries();
+  const backlinksMap = getBacklinksMap(allEntries);
+
+  const notes = allEntries
+    .filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes')
+    .sort(
+      (a, b) =>
+        (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) ||
+        a.data.title.localeCompare(b.data.title)
+    );
+
+  const clusterOrder: string[] = [];
+  const grouped = new Map<string, VaultEntry[]>();
+  for (const note of notes) {
+    const cname = note.data.cluster ?? 'More Notes';
+    let list = grouped.get(cname);
+    if (!list) {
+      list = [];
+      grouped.set(cname, list);
+      clusterOrder.push(cname);
+    }
+    list.push(note);
+  }
+
+  const allClusters: ClusterSummary[] = clusterOrder.map((cname, idx) => ({
+    name: cname,
+    slug: clusterSlug(cname),
+    accent: STACK_ACCENTS[idx % STACK_ACCENTS.length],
+    count: (grouped.get(cname) ?? []).length,
+  }));
+
+  return allClusters.map((cluster) => ({
+    params: { category: cluster.slug },
+    props: {
+      clusterName: cluster.name,
+      clusterSlugValue: cluster.slug,
+      accent: cluster.accent,
+      notes: grouped.get(cluster.name) ?? [],
+      allClusters,
+      backlinksMap,
+    } satisfies Props,
+  }));
+}
+
+const { clusterName, clusterSlugValue, accent, notes, allClusters, backlinksMap } = Astro.props;
+const canonicalPath = `/notes/category/${clusterSlugValue}`;
+const description = `${notes.length} working notes in ${clusterName}.`;
+---
+
+<BaseLayout
+  title={`${clusterName} — Working Notes`}
+  description={description}
+  canonicalUrl={toCanonicalUrl(canonicalPath)}
+>
+  <div class="container-wide category-wrap" style={`--stack-accent: ${accent};`}>
+    <nav class="category-nav" aria-label="Working Notes categories">
+      <a class="back-link" href="/notes">← Working Notes</a>
+
+      <div class="cluster-pills" role="list">
+        {allClusters.map((cluster) => {
+          const isCurrent = cluster.slug === clusterSlugValue;
+          return (
+            <a
+              href={`/notes/category/${cluster.slug}`}
+              class:list={['cluster-pill', isCurrent && 'is-current']}
+              style={`--pill-accent: ${cluster.accent};`}
+              aria-current={isCurrent ? 'page' : undefined}
+              role="listitem"
+            >
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span>{cluster.name}</span>
+              <span class="pill-count">{cluster.count}</span>
+            </a>
+          );
+        })}
+      </div>
+    </nav>
+
+    <header class="category-header">
+      <div class="category-kicker">
+        <span class="category-dot" aria-hidden="true"></span>
+        <span>Index-Card Stack</span>
+      </div>
+      <h1 class="category-title">{clusterName}</h1>
+      <p class="category-meta">
+        {notes.length} {notes.length === 1 ? 'index card' : 'index cards'} spread out on the desk.
+      </p>
+    </header>
+
+    <section class="desk-spread" aria-label={`${clusterName} notes`}>
+      {notes.map((note, idx) => {
+        const blCount = (backlinksMap.get(note.data.permalink) ?? []).length;
+        const connCount = note.data.connections.length;
+        const totalLinks = connCount + blCount;
+        const cardNum = String(idx + 1).padStart(2, '0');
+
+        return (
+          <article class="spread-card">
+            <div class="spread-card-strip">
+              <span class="spread-card-label">Card {cardNum}</span>
+              <span class="spread-card-links">
+                {totalLinks > 0 ? `${connCount} out · ${blCount} in` : 'Standalone'}
+              </span>
+            </div>
+
+            <a href={`/${note.data.permalink}`} class="spread-card-body">
+              <h2 class="spread-card-title">{note.data.title}</h2>
+              {note.data.description && <p class="spread-card-desc">{note.data.description}</p>}
+              <span class="spread-card-read">Open note →</span>
+            </a>
+
+            {note.data.tags.length > 0 && (
+              <footer class="spread-card-foot">
+                {note.data.tags.slice(0, 3).map((tag) => (
+                  <a href={`/notes?tag=${encodeURIComponent(tag)}`} class="tag spread-tag">
+                    #{tag}
+                  </a>
+                ))}
+              </footer>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .category-wrap {
+    padding-block: clamp(1.75rem, 4vw, 3rem) 2.5rem;
+    overflow-x: clip;
+  }
+
+  .category-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .cluster-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .cluster-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.34rem 0.72rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .cluster-pill:hover {
+    border-color: var(--pill-accent, var(--accent));
+    color: var(--heading);
+    background: var(--surface);
+  }
+
+  .cluster-pill.is-current {
+    border-color: var(--pill-accent, var(--accent));
+    background: var(--paper-warm);
+    color: var(--heading);
+  }
+
+  .pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--pill-accent, var(--accent));
+    flex-shrink: 0;
+  }
+
+  .pill-count {
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .category-header {
+    margin-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
+  }
+
+  .category-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--stack-accent, var(--accent));
+  }
+
+  .category-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--stack-accent, var(--accent));
+  }
+
+  .category-title {
+    margin: 0.45rem 0 0;
+    font-size: clamp(2rem, 1.55rem + 1.8vw, 2.85rem);
+    line-height: 1.1;
+  }
+
+  .category-meta {
+    margin: 0.65rem 0 0;
+    font-size: 0.98rem;
+    color: var(--muted);
+  }
+
+  /* Slightly off-axis index-card desk spread */
+  .desk-spread {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.15rem 1.85rem;
+    padding: 0.75rem 0.5rem 1.25rem;
+    align-items: stretch;
+  }
+
+  .spread-card {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 18rem;
+    border-radius: 12px;
+    border: 1px solid #d4dce6;
+    border-top: 4px solid var(--stack-accent, var(--accent));
+    background: #ffffff;
+    box-shadow: 0 5px 16px rgba(16, 32, 58, 0.08);
+    overflow: hidden;
+    transform: translate(var(--card-x, 0px), var(--card-y, 0px)) rotate(var(--card-rot, 0deg));
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    will-change: transform;
+  }
+
+  .spread-card:nth-child(6n + 1) {
+    --card-rot: -1.65deg;
+    --card-x: -2px;
+    --card-y: 3px;
+  }
+
+  .spread-card:nth-child(6n + 2) {
+    --card-rot: 1.45deg;
+    --card-x: 3px;
+    --card-y: -6px;
+  }
+
+  .spread-card:nth-child(6n + 3) {
+    --card-rot: -1.05deg;
+    --card-x: -3px;
+    --card-y: 7px;
+  }
+
+  .spread-card:nth-child(6n + 4) {
+    --card-rot: 1.9deg;
+    --card-x: 2px;
+    --card-y: -3px;
+  }
+
+  .spread-card:nth-child(6n + 5) {
+    --card-rot: -1.4deg;
+    --card-x: -2px;
+    --card-y: 6px;
+  }
+
+  .spread-card:nth-child(6n + 6) {
+    --card-rot: 1.15deg;
+    --card-x: 4px;
+    --card-y: -4px;
+  }
+
+  .spread-card:hover,
+  .spread-card:focus-within {
+    z-index: 5;
+    transform: translate(0, -4px) rotate(0deg) scale(1.015);
+    border-color: var(--stack-accent, var(--accent));
+    box-shadow: 0 14px 30px rgba(16, 32, 58, 0.13);
+  }
+
+  .spread-card-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 1.1rem;
+    border-bottom: 1px solid #e9eef4;
+    background: #fafbfd;
+  }
+
+  .spread-card-label {
+    font-size: 0.69rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--stack-accent, var(--accent));
+  }
+
+  .spread-card-links {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .spread-card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 1.1rem 1.15rem 1rem;
+    text-decoration: none;
+    color: inherit;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 1.65rem,
+      rgba(212, 220, 230, 0.28) 1.65rem,
+      rgba(212, 220, 230, 0.28) calc(1.65rem + 1px)
+    );
+    background-position: 0 0.6rem;
+  }
+
+  .spread-card-title {
+    margin: 0;
+    font-size: 1.08rem;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--heading);
+    text-wrap: balance;
+  }
+
+  .spread-card-desc {
+    margin: 0;
+    font-size: 0.89rem;
+    line-height: 1.56;
+    color: #465363;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .spread-card-read {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--stack-accent, var(--accent));
+  }
+
+  .spread-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding: 0.62rem 1.1rem 0.78rem;
+    border-top: 1px solid #eef2f7;
+    background: #ffffff;
+  }
+
+  .spread-tag {
+    font-size: 0.69rem;
+    padding: 0.14rem 0.44rem;
+    text-decoration: none;
+  }
+
+  .spread-tag:hover {
+    background: var(--accent-soft);
+    border-color: #b7d3f3;
+    color: var(--accent-hover);
+  }
+
+  @media (max-width: 959px) {
+    .desk-spread {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.9rem 1.5rem;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .desk-spread {
+      grid-template-columns: 1fr;
+      gap: 1.65rem;
+      padding: 0.5rem 0.45rem 1rem;
+    }
+
+    .spread-card {
+      min-height: 15.5rem;
+    }
+
+    .spread-card:nth-child(6n + 1) { --card-rot: -0.95deg; --card-x: -1px; --card-y: 0px; }
+    .spread-card:nth-child(6n + 2) { --card-rot: 0.85deg; --card-x: 2px; --card-y: 0px; }
+    .spread-card:nth-child(6n + 3) { --card-rot: -0.75deg; --card-x: -2px; --card-y: 0px; }
+    .spread-card:nth-child(6n + 4) { --card-rot: 1.05deg; --card-x: 1px; --card-y: 0px; }
+    .spread-card:nth-child(6n + 5) { --card-rot: -0.85deg; --card-x: -1px; --card-y: 0px; }
+    .spread-card:nth-child(6n + 6) { --card-rot: 0.7deg; --card-x: 2px; --card-y: 0px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spread-card {
+      transition: none;
+    }
+
+    .spread-card:hover,
+    .spread-card:focus-within {
+      transform: translate(var(--card-x, 0px), var(--card-y, 0px)) rotate(var(--card-rot, 0deg));
+    }
+  }
+</style>

@@ -1,0 +1,104 @@
+---
+import { Image } from 'astro:assets';
+import { SITE_CONFIG } from '../lib/content';
+import { getVaultAssetImage } from '../lib/images';
+
+const logoImg = getVaultAssetImage(SITE_CONFIG.logoAsset || undefined);
+---
+
+<footer class="site-footer">
+  <div class="spectrum-rule" aria-hidden="true"></div>
+  <div class="footer-inner container-wide">
+    <div class="footer-brand">
+      <a class="footer-home" href="/">
+        {logoImg && <Image src={logoImg} alt="" width={28} height={28} class="footer-logo" loading="eager" />}
+        <span>{SITE_CONFIG.siteName}</span>
+      </a>
+      <p class="footer-note">
+        {SITE_CONFIG.authorName} — written in <a href="https://obsidian.md" target="_blank" rel="noopener noreferrer">Obsidian</a>, built with <a href="https://astro.build" target="_blank" rel="noopener noreferrer">Astro</a>.
+      </p>
+    </div>
+
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/welcome">Welcome</a>
+      <a href="/about">About</a>
+      <a href="/writing">Writing</a>
+      <a href="/projects">Projects</a>
+      <a href="/notes">Notes</a>
+      <a href="/cv">CV</a>
+      <a href="/rss.xml">RSS</a>
+      <a href="/privacy">Privacy</a>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: 4rem;
+    background: var(--surface);
+  }
+
+  .footer-inner {
+    padding-block: 2rem 2.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem 2rem;
+  }
+
+  .footer-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    font-size: 0.96rem;
+    color: var(--heading);
+    text-decoration: none;
+  }
+
+  .footer-logo {
+    width: 28px;
+    height: 28px;
+    display: block;
+    object-fit: contain;
+    border: 0;
+  }
+
+  .footer-note {
+    margin: 0.35rem 0 0;
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+
+  .footer-note a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 2px;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  }
+
+  .footer-note a:hover {
+    color: var(--external);
+    text-decoration-color: var(--external);
+  }
+
+  .footer-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.2rem;
+  }
+
+  .footer-nav a {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .footer-nav a:hover {
+    color: var(--accent);
+  }
+</style>

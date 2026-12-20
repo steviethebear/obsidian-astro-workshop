@@ -1,0 +1,455 @@
+---
+import { getAllVaultEntries, sectionLabel, SITE_CONFIG } from '../lib/content';
+
+const allEntries = await getAllVaultEntries();
+const essayJumps = allEntries
+  .filter((e) => e.data.section === 'writing' && e.data.permalink !== SITE_CONFIG.readingListPermalink)
+  .sort((a, b) => b.data.published.localeCompare(a.data.published))
+  .slice(0, 3);
+const projectJumps = allEntries
+  .filter((e) => e.data.section === 'projects' && e.data.permalink !== 'projects')
+  .slice(0, 1);
+const noteCount = allEntries.filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes').length;
+
+const quickLinks = [
+  ...essayJumps.map((e) => ({ section: sectionLabel(e.data.section), title: e.data.title, href: `/${e.data.permalink}` })),
+  ...projectJumps.map((e) => ({ section: sectionLabel(e.data.section), title: e.data.title, href: `/${e.data.permalink}` })),
+  ...(noteCount > 0 ? [{ section: 'Index', title: `Working Notes (${noteCount} index cards)`, href: '/notes' }] : []),
+  ...(allEntries.some((e) => e.data.permalink === 'cv') ? [{ section: 'About', title: 'Curriculum Vitae', href: '/cv' }] : []),
+];
+---
+
+<dialog id="search-modal" closedby="any" aria-labelledby="search-dialog-title">
+  <div class="search-panel">
+    <h1 id="search-dialog-title" class="sr-only">Search {SITE_CONFIG.siteName}</h1>
+    <div class="search-bar">
+      <svg class="search-bar-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        id="search-input"
+        type="search"
+        autofocus
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search essays, projects, and working notes…"
+        aria-label="Search essays, projects, and working notes"
+        aria-controls="search-results"
+      />
+      <form method="dialog">
+        <button type="submit" class="search-esc" aria-label="Close search">Esc</button>
+      </form>
+    </div>
+
+    <div id="search-results" class="search-results" role="region" aria-live="polite" aria-label="Search results">
+      <div class="search-group-label">Quick jumps</div>
+      <ul class="search-list">
+        {quickLinks.map((item) => (
+          <li>
+            <a href={item.href} class="search-result-item">
+              <span class="badge badge--cobalt">{item.section}</span>
+              <span class="search-result-title">{item.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="search-footer">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span>
+      <span><kbd>↵</kbd> open</span>
+      <span><kbd>Esc</kbd> close</span>
+    </div>
+  </div>
+</dialog>
+
+<template id="search-quick-jumps">
+  <div class="search-group-label">Quick jumps</div>
+  <ul class="search-list">
+    {quickLinks.map((item) => (
+      <li>
+        <a href={item.href} class="search-result-item">
+          <span class="badge badge--cobalt">{item.section}</span>
+          <span class="search-result-title">{item.title}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</template>
+
+<style>
+  #search-modal {
+    width: min(40rem, calc(100dvw - 1.5rem));
+    max-width: 100%;
+    margin: clamp(2rem, 10dvh, 6rem) auto auto;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 24px 64px rgba(16, 32, 58, 0.22);
+    overflow: hidden;
+  }
+
+  #search-modal::backdrop {
+    background: rgba(16, 32, 58, 0.45);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+
+  .search-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: min(76dvh, 36rem);
+  }
+
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-bar-icon {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  #search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--heading);
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0.25rem 0;
+    outline: none;
+  }
+
+  #search-input::placeholder {
+    color: var(--muted);
+  }
+
+  .search-esc {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 0.24rem 0.55rem;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .search-esc:hover {
+    color: var(--heading);
+    border-color: var(--heading);
+  }
+
+  .search-results {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 0.75rem;
+  }
+
+  :global(.search-group-label) {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    padding: 0.25rem 0.6rem 0.45rem;
+  }
+
+  :global(.search-list) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  :global(.search-result-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text);
+    transition: background-color 0.12s ease;
+  }
+
+  :global(.search-result-item:hover),
+  :global(.search-result-item.is-active) {
+    background: var(--accent-soft);
+  }
+
+  :global(.search-result-title) {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--heading);
+  }
+
+  :global(.search-result-excerpt) {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  :global(.search-result-excerpt mark) {
+    background: #fef08a;
+    color: var(--heading);
+    border-radius: 2px;
+    padding: 0 0.1em;
+  }
+
+  :global(.search-empty) {
+    padding: 1.5rem 0.75rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .search-footer {
+    display: flex;
+    gap: 1rem;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+
+  .search-footer kbd {
+    font-family: inherit;
+    font-weight: 600;
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    color: var(--heading);
+  }
+
+  @media (max-width: 640px) {
+    #search-modal {
+      margin-top: 0.75rem;
+    }
+
+    .search-footer {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  interface PagefindResultData {
+    url: string;
+    meta?: { title?: string; section?: string };
+    excerpt?: string;
+  }
+
+  interface PagefindModule {
+    init?: () => Promise<void>;
+    search: (query: string) => Promise<{
+      results: Array<{ data: () => Promise<PagefindResultData> }>;
+    }>;
+  }
+
+  const dialog = document.getElementById('search-modal') as HTMLDialogElement | null;
+  const openBtn = document.getElementById('search-open') as HTMLButtonElement | null;
+  const input = document.getElementById('search-input') as HTMLInputElement | null;
+  const resultsEl = document.getElementById('search-results') as HTMLElement | null;
+  const quickTemplate = document.getElementById('search-quick-jumps') as HTMLTemplateElement | null;
+
+  if (dialog && input && resultsEl && quickTemplate) {
+    let pagefind: PagefindModule | null = null;
+    let loadAttempted = false;
+    let activeIndex = -1;
+    let debounceTimer: number | undefined;
+    let requestCounter = 0;
+
+    const loadPagefind = async (): Promise<PagefindModule | null> => {
+      if (pagefind) return pagefind;
+      if (loadAttempted) return null;
+      loadAttempted = true;
+      try {
+        // Dynamic runtime import so Vite does not attempt to bundle /pagefind/pagefind.js before build
+        const importer = new Function('return import("/pagefind/pagefind.js")');
+        const mod = (await importer()) as PagefindModule;
+        if (mod.init) await mod.init();
+        pagefind = mod;
+        return pagefind;
+      } catch {
+        return null;
+      }
+    };
+
+    const normalizeUrl = (rawUrl: string): string => {
+      const clean = rawUrl.replace(/\/index\.html$/, '').replace(/\.html$/, '').replace(/\/+$/, '');
+      return clean || '/';
+    };
+
+    const escapeHtml = (str: string): string =>
+      str
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+
+    const sanitizeExcerpt = (htmlSnippet: string): string => {
+      // Allow ONLY <mark> and </mark> from Pagefind excerpts
+      const escaped = escapeHtml(htmlSnippet);
+      return escaped
+        .replaceAll('&lt;mark&gt;', '<mark>')
+        .replaceAll('&lt;/mark&gt;', '</mark>');
+    };
+
+    const renderQuickJumps = () => {
+      resultsEl.innerHTML = '';
+      resultsEl.appendChild(quickTemplate.content.cloneNode(true));
+      activeIndex = -1;
+    };
+
+    const getLinks = (): HTMLAnchorElement[] =>
+      Array.from(resultsEl.querySelectorAll('a.search-result-item'));
+
+    const updateActive = (nextIndex: number) => {
+      const links = getLinks();
+      if (!links.length) {
+        activeIndex = -1;
+        return;
+      }
+      activeIndex = (nextIndex + links.length) % links.length;
+      links.forEach((link, idx) => {
+        const isActive = idx === activeIndex;
+        link.classList.toggle('is-active', isActive);
+        if (isActive) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+      links[activeIndex].scrollIntoView({ block: 'nearest' });
+    };
+
+    const runSearch = async (query: string) => {
+      const trimmed = query.trim();
+      const reqId = ++requestCounter;
+      if (!trimmed) {
+        renderQuickJumps();
+        return;
+      }
+      const pf = await loadPagefind();
+      if (reqId !== requestCounter) return;
+
+      if (!pf) {
+        resultsEl.innerHTML = '<div class="search-empty">Search index is built on production build (<code>npm run build</code>).</div>';
+        return;
+      }
+
+      const searchResp = await pf.search(trimmed);
+      if (reqId !== requestCounter) return;
+
+      const top = searchResp.results.slice(0, 12);
+      if (!top.length) {
+        resultsEl.innerHTML = `<div class="search-empty">No matches for <strong>${escapeHtml(trimmed)}</strong>.</div>`;
+        activeIndex = -1;
+        return;
+      }
+
+      const items = await Promise.all(top.map((r) => r.data()));
+      if (reqId !== requestCounter) return;
+
+      const listHtml = items
+        .map((item) => {
+          const href = normalizeUrl(item.url);
+          const title = escapeHtml(item.meta?.title || href);
+          const section = escapeHtml(item.meta?.section || 'Page');
+          const excerpt = item.excerpt ? sanitizeExcerpt(item.excerpt) : '';
+          return `<li>
+            <a href="${escapeHtml(href)}" class="search-result-item">
+              <span class="badge badge--cobalt">${section}</span>
+              <span class="search-result-title">${title}</span>
+              ${excerpt ? `<span class="search-result-excerpt">${excerpt}</span>` : ''}
+            </a>
+          </li>`;
+        })
+        .join('');
+
+      resultsEl.innerHTML = `<div class="search-group-label">${items.length} ${items.length === 1 ? 'result' : 'results'}</div><ul class="search-list">${listHtml}</ul>`;
+      activeIndex = -1;
+    };
+
+    const openSearch = () => {
+      if (!dialog.open) {
+        dialog.showModal();
+        loadPagefind();
+        input.focus();
+        input.select();
+      }
+    };
+
+    openBtn?.addEventListener('click', openSearch);
+
+    dialog.addEventListener('close', () => {
+      dialog.returnValue = '';
+    });
+
+    // Safari fallback for closedby="any" light dismiss (Modern Web Guidance)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      dialog.addEventListener('click', (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const isDialogContent =
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width;
+        if (!isDialogContent) dialog.close();
+      });
+    }
+
+    input.addEventListener('input', () => {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => runSearch(input.value), 100);
+    });
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        updateActive(activeIndex + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        updateActive(activeIndex - 1);
+      } else if (event.key === 'Enter' && activeIndex >= 0) {
+        const links = getLinks();
+        if (links[activeIndex]) {
+          event.preventDefault();
+          links[activeIndex].click();
+        }
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      const target = event.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.isContentEditable;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (dialog.open) dialog.close();
+        else openSearch();
+      } else if (event.key === '/' && !isTyping && !dialog.open) {
+        event.preventDefault();
+        openSearch();
+      }
+    });
+  }
+</script>

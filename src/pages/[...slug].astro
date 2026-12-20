@@ -1,0 +1,150 @@
+---
+import { render } from 'astro:content';
+import EntryLayout from '../layouts/EntryLayout.astro';
+import EssayLayout from '../layouts/EssayLayout.astro';
+import ProjectsIndexLayout from '../layouts/ProjectsIndexLayout.astro';
+import ProjectLayout from '../layouts/ProjectLayout.astro';
+import NotesIndexLayout from '../layouts/NotesIndexLayout.astro';
+import NoteLayout from '../layouts/NoteLayout.astro';
+import CvLayout from '../layouts/CvLayout.astro';
+import {
+  buildNotesGraphData,
+  getAllVaultEntries,
+  getBacklinksMap,
+  SITE_CONFIG,
+  type NoteGraphData,
+  type VaultEntry,
+} from '../lib/content';
+
+export async function getStaticPaths() {
+  const entries = await getAllVaultEntries();
+  const backlinksMap = getBacklinksMap(entries);
+  const byPermalink = new Map(entries.map((e) => [e.data.permalink, e]));
+
+  const orderedEssays = entries
+    .filter((e) => e.data.section === 'writing' && e.data.permalink !== SITE_CONFIG.readingListPermalink)
+    .sort((a, b) => b.data.published.localeCompare(a.data.published));
+
+  const projectItems = entries.filter(
+    (e) => e.data.section === 'projects' && e.data.permalink !== 'projects'
+  );
+  const noteItems = entries.filter(
+    (e) => e.data.section === 'notes' && e.data.permalink !== 'notes'
+  );
+
+  return entries
+    .filter((entry) => {
+      const p = entry.data.permalink;
+      return p !== '' && p !== '/' && p !== 'writing';
+    })
+    .map((entry) => {
+      const backlinks = backlinksMap.get(entry.data.permalink) ?? [];
+      const referencedNotes = entry.data.outboundLinks
+        .filter((l) => l.startsWith('notes/'))
+        .map((l) => byPermalink.get(l))
+        .filter((e): e is VaultEntry => Boolean(e));
+
+      let prevEssay: VaultEntry | undefined;
+      let nextEssay: VaultEntry | undefined;
+      if (entry.data.section === 'writing') {
+        const idx = orderedEssays.findIndex((e) => e.data.permalink === entry.data.permalink);
+        if (idx >= 0) {
+          prevEssay = orderedEssays[(idx + 1) % orderedEssays.length];
+          if (orderedEssays.length > 2) {
+            nextEssay = orderedEssays[(idx - 1 + orderedEssays.length) % orderedEssays.length];
+          }
+        } else if (orderedEssays.length > 0) {
+          prevEssay = orderedEssays[0];
+        }
+      }
+
+      const siblingProjects =
+        entry.data.section === 'projects' && entry.data.permalink !== 'projects'
+          ? projectItems.filter((p) => p.data.permalink !== entry.data.permalink)
+          : [];
+
+      const notesGraph =
+        entry.data.permalink === 'notes'
+          ? buildNotesGraphData(entries, backlinksMap)
+          : undefined;
+
+      return {
+        params: { slug: entry.data.permalink },
+        props: {
+          entry,
+          backlinks,
+          backlinksList: Array.from(backlinksMap.entries()),
+          referencedNotes,
+          prevEssay,
+          nextEssay,
+          projectItems: entry.data.permalink === 'projects' ? projectItems : [],
+          noteItems: entry.data.permalink === 'notes' ? noteItems : [],
+          siblingProjects,
+          notesGraph,
+        },
+      };
+    });
+}
+
+interface Props {
+  entry: VaultEntry;
+  backlinks: VaultEntry[];
+  backlinksList: Array<[string, VaultEntry[]]>;
+  referencedNotes: VaultEntry[];
+  prevEssay?: VaultEntry;
+  nextEssay?: VaultEntry;
+  projectItems: VaultEntry[];
+  noteItems: VaultEntry[];
+  siblingProjects: VaultEntry[];
+  notesGraph?: NoteGraphData;
+}
+
+const {
+  entry,
+  backlinks,
+  backlinksList,
+  referencedNotes,
+  prevEssay,
+  nextEssay,
+  projectItems,
+  noteItems,
+  siblingProjects,
+  notesGraph,
+} = Astro.props;
+
+const { Content, headings } = await render(entry);
+const perm = entry.data.permalink;
+const backlinksMap = new Map(backlinksList);
+---
+
+{perm === 'projects' ? (
+  <ProjectsIndexLayout entry={entry} projects={projectItems} />
+) : perm === 'notes' ? (
+  <NotesIndexLayout entry={entry} notes={noteItems} backlinksMap={backlinksMap} notesGraph={notesGraph} />
+) : perm === 'cv' ? (
+  <CvLayout entry={entry} headings={headings}>
+    <Content />
+  </CvLayout>
+) : entry.data.section === 'writing' ? (
+  <EssayLayout
+    entry={entry}
+    headings={headings}
+    referencedNotes={referencedNotes}
+    prevEssay={prevEssay}
+    nextEssay={nextEssay}
+  >
+    <Content />
+  </EssayLayout>
+) : entry.data.section === 'projects' ? (
+  <ProjectLayout entry={entry} backlinks={backlinks} siblingProjects={siblingProjects}>
+    <Content />
+  </ProjectLayout>
+) : entry.data.section === 'notes' ? (
+  <NoteLayout entry={entry} backlinks={backlinks}>
+    <Content />
+  </NoteLayout>
+) : (
+  <EntryLayout entry={entry}>
+    <Content />
+  </EntryLayout>
+)}
