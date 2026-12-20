@@ -32,17 +32,25 @@ REPO_ROOT = Path(__file__).resolve().parent
 SITE_CONFIG_PATH = REPO_ROOT / "site.config.json"
 
 
+def load_site_config() -> dict[str, object]:
+    if SITE_CONFIG_PATH.is_file():
+        return json.loads(SITE_CONFIG_PATH.read_text(encoding="utf-8"))
+    return {}
+
+
+SITE_CONFIG = load_site_config()
+VAULT_CFG = SITE_CONFIG.get("vault", {}) if isinstance(SITE_CONFIG.get("vault"), dict) else {}
+
+
 def resolve_vault_path() -> Path:
     env_override = os.environ.get("VAULT_PATH", "").strip()
     if env_override:
         p = Path(env_override).expanduser()
         return p if p.is_absolute() else (REPO_ROOT / p).resolve()
-    if SITE_CONFIG_PATH.is_file():
-        cfg = json.loads(SITE_CONFIG_PATH.read_text(encoding="utf-8"))
-        configured = str(cfg.get("vaultPath", "")).strip()
-        if configured:
-            p = Path(configured).expanduser()
-            return p if p.is_absolute() else (REPO_ROOT / p).resolve()
+    configured = str(SITE_CONFIG.get("vaultPath", "")).strip()
+    if configured:
+        p = Path(configured).expanduser()
+        return p if p.is_absolute() else (REPO_ROOT / p).resolve()
     return (REPO_ROOT / "sample-vault").resolve()
 
 
@@ -54,16 +62,45 @@ PUBLIC_ASSETS = PUBLIC_DIR / "assets"
 REDIRECTS_PATH = PUBLIC_DIR / "_redirects"
 DATES_MANIFEST = REPO_ROOT / "published-dates.json"
 
+_DEFAULT_FOLDERS = {
+    "about": "✨ About",
+    "projects": "🎯 Projects",
+    "writing": "✍️ Writing",
+    "notes": "🗂️ Notes",
+}
+_CONFIG_FOLDERS = VAULT_CFG.get("folders", _DEFAULT_FOLDERS) if isinstance(VAULT_CFG.get("folders"), dict) else _DEFAULT_FOLDERS
+def _norm(value: str) -> str:
+    return unicodedata.normalize("NFC", value)
+
+
 FOLDER_MAP: list[tuple[str, str]] = [
-    ("✨ About", "about"),
-    ("🎯 Projects", "projects"),
-    ("✍️ Writing", "writing"),
-    ("🗂️ Notes", "notes"),
+    (_norm(str(folder).strip("/")), str(section).strip())
+    for section, folder in _CONFIG_FOLDERS.items()
+    if str(folder).strip() and str(section).strip()
 ]
+
+_DEFAULT_STANDALONE = {"privacy.md": "pages"}
+_CONFIG_STANDALONE = (
+    VAULT_CFG.get("standaloneFiles", _DEFAULT_STANDALONE)
+    if isinstance(VAULT_CFG.get("standaloneFiles"), dict)
+    else _DEFAULT_STANDALONE
+)
 STANDALONE_FILES: list[tuple[str, str]] = [
-    ("privacy.md", "pages"),
+    (_norm(str(file_path).strip("/")), str(section).strip())
+    for file_path, section in _CONFIG_STANDALONE.items()
+    if str(file_path).strip() and str(section).strip()
 ]
-EXCLUDED_DIRS = {"_archive", "_inbox", "_substack", "Templates", ".obsidian", ".git"}
+
+ASSETS_DIR_NAME = _norm(str(VAULT_CFG.get("assetsDir", "Assets")).strip("/")) or "Assets"
+NOTES_OVERVIEW_PATH = _norm(
+    str(VAULT_CFG.get("notesOverview", f"{_CONFIG_FOLDERS.get('notes', '🗂️ Notes')}/Overview.md")).strip("/")
+)
+_CONFIG_EXCLUDES = VAULT_CFG.get("excludeDirs")
+EXCLUDED_DIRS = (
+    {_norm(str(d)) for d in _CONFIG_EXCLUDES}
+    if isinstance(_CONFIG_EXCLUDES, list)
+    else {"_archive", "_inbox", "_substack", "Templates", ".obsidian", ".git"}
+)
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif"}
 
 DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
@@ -512,10 +549,10 @@ def parse_notes_clusters(
     by_clean_rel: dict[str, str],
     by_stem: dict[str, str],
 ) -> tuple[dict[str, str], dict[str, int]]:
-    """Parse `🗂️ Notes/Overview.md` headings to assign cluster names and display order to notes."""
+    """Parse the configured notes overview note (`vault.notesOverview`) to assign cluster names and display order."""
     clusters: dict[str, str] = {}
     order: dict[str, int] = {}
-    overview = next((e for e in entries if e["rel_path"] == "🗂️ Notes/Overview.md"), None)
+    overview = next((e for e in entries if e["rel_path"] == NOTES_OVERVIEW_PATH), None)
     if not overview:
         return clusters, order
 
@@ -598,7 +635,7 @@ def derive_description(body: str, max_len: int = 160) -> str:
 
 def build_asset_map(vault: Path) -> tuple[dict[str, tuple[str, str]], list[Path]]:
     """Map NFC-lowercased asset filename -> (orig_name, safe_name)."""
-    assets_dir = vault / "Assets"
+    assets_dir = vault / ASSETS_DIR_NAME
     asset_map: dict[str, tuple[str, str]] = {}
     asset_files: list[Path] = []
     used_safe: set[str] = set()
@@ -795,11 +832,6 @@ def build_redirects(entries: list[dict[str, object]]) -> list[str]:
         stem = Path(rel_no_ext).stem
 
         candidates = [rel_no_ext]
-        if section == "about":
-            candidates.append(f"🧭 Guide/{stem}")
-            candidates.append(f"🧭 Guides/{stem}")
-        elif rel_no_ext == "🎯 Projects/Overview":
-            candidates.append("🎯 Projects/🎯 Projects Overview")
 
         for cand in candidates:
             old_variants = [
@@ -888,7 +920,7 @@ def main() -> int:
         raw_title = fm.get("title")
         if isinstance(raw_title, str) and raw_title.strip():
             title = nfc(raw_title.strip())
-        elif rel_path == "privacy.md":
+        elif Path(rel_path).name == "privacy.md":
             title = "Privacy Policy"
         elif stem == "Overview":
             title = section.capitalize()

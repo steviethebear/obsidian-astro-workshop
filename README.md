@@ -45,6 +45,20 @@ Edit `site.config.json`:
   "siteDescription": "Essays, working notes, and projects synced directly from Obsidian.",
   "rssDescription": "New essays and notes.",
   "vaultPath": "~/path/to/your/obsidian-vault",
+  "vault": {
+    "folders": {
+      "about": "✨ About",
+      "projects": "🎯 Projects",
+      "writing": "✍️ Writing",
+      "notes": "🗂️ Notes"
+    },
+    "standaloneFiles": {
+      "privacy.md": "pages"
+    },
+    "assetsDir": "Assets",
+    "notesOverview": "🗂️ Notes/Overview.md",
+    "excludeDirs": ["_archive", "_inbox", "_substack", "Templates", ".obsidian", ".git"]
+  },
   "logoAsset": "",
   "umamiScriptUrl": "",
   "umamiWebsiteId": "",
@@ -73,7 +87,9 @@ Also update:
 
 You can also symlink `publish.sh` onto your `PATH` (for example `ln -s /path/to/repo/publish.sh ~/bin/publish-site`) to publish from any terminal directory.
 
-## Folder Conventions
+## Folder Conventions (Configurable)
+
+Change any folder name, attachment directory, overview note, excluded folder, or standalone file right inside `site.config.json` under `vault`—no Python edits required. The defaults below match `sample-vault/`:
 
 | Vault Folder / File | Astro Route |
 |---|---|

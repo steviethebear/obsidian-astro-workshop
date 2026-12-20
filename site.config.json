@@ -6,6 +6,20 @@
   "siteDescription": "Essays, working notes, and projects synced directly from Obsidian.",
   "rssDescription": "New essays and notes from My Workshop.",
   "vaultPath": "./sample-vault",
+  "vault": {
+    "folders": {
+      "about": "✨ About",
+      "projects": "🎯 Projects",
+      "writing": "✍️ Writing",
+      "notes": "🗂️ Notes"
+    },
+    "standaloneFiles": {
+      "privacy.md": "pages"
+    },
+    "assetsDir": "Assets",
+    "notesOverview": "🗂️ Notes/Overview.md",
+    "excludeDirs": ["_archive", "_inbox", "_substack", "Templates", ".obsidian", ".git"]
+  },
   "logoAsset": "",
   "umamiScriptUrl": "",
   "umamiWebsiteId": "",
