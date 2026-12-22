@@ -103,7 +103,8 @@ Change any folder name, attachment directory, overview note, excluded folder, or
 | `🗂️ Notes/Overview.md` | `/notes` (`## Heading` sections create stacks + `/notes/category/<slug>` pages) |
 | `🗂️ Notes/<Note>.md` | `/notes/<slug>` |
 | `privacy.md` | `/privacy` |
-| `Assets/` | Optimized local images via `![[image.png]]` |
+| `Assets/` | Top-level vault images embedded via `![[image.png]]` (only referenced files are copied to `public/assets/`) |
+| `src/assets/editorial/` | Optional theme/section banner images committed directly in the repo |
 
 ## License
 

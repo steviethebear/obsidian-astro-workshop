@@ -2,18 +2,19 @@
 import { Image } from 'astro:assets';
 import type { MarkdownHeading } from 'astro';
 import BaseLayout from './BaseLayout.astro';
-import { SITE_CONFIG, toCanonicalUrl, type VaultEntry } from '../lib/content';
+import { CLUSTER_PALETTE, clusterKey, SITE_CONFIG, toCanonicalUrl, type VaultEntry } from '../lib/content';
 import { getVaultAssetImage } from '../lib/images';
 
 interface Props {
   entry: VaultEntry;
   headings: MarkdownHeading[];
   referencedNotes: VaultEntry[];
+  clusterColors?: Record<string, string>;
   prevEssay?: VaultEntry;
   nextEssay?: VaultEntry;
 }
 
-const { entry, headings, referencedNotes, prevEssay, nextEssay } = Astro.props;
+const { entry, headings, referencedNotes, clusterColors, prevEssay, nextEssay } = Astro.props;
 const heroImg = getVaultAssetImage(entry.data.bannerAsset);
 const isReadingList = entry.data.permalink === SITE_CONFIG.readingListPermalink;
 const tocItems = headings.filter((h) => h.depth === 2);
@@ -97,13 +98,20 @@ const showToc = tocItems.length >= 3;
           <a href="/notes" class="section-head-link">All Notes →</a>
         </div>
         <div class="mini-note-grid">
-          {referencedNotes.map((note) => (
-            <a href={`/${note.data.permalink}`} class="mini-note-card">
-              {note.data.cluster && <span class="mini-note-cluster">{note.data.cluster}</span>}
-              <strong class="mini-note-title">{note.data.title}</strong>
-              {note.data.description && <p class="mini-note-desc">{note.data.description}</p>}
-            </a>
-          ))}
+          {referencedNotes.map((note) => {
+            const noteAccent = clusterColors?.[clusterKey(note.data.cluster)] ?? CLUSTER_PALETTE[0];
+            return (
+              <a
+                href={`/${note.data.permalink}`}
+                class="mini-note-card"
+                style={`--note-accent: ${noteAccent};`}
+              >
+                {note.data.cluster && <span class="mini-note-cluster">{note.data.cluster}</span>}
+                <strong class="mini-note-title">{note.data.title}</strong>
+                {note.data.description && <p class="mini-note-desc">{note.data.description}</p>}
+              </a>
+            );
+          })}
         </div>
       </section>
     )}
@@ -236,7 +244,7 @@ const showToc = tocItems.length >= 3;
     padding: 1rem 1.1rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--border);
-    border-top: 3px solid var(--accent);
+    border-top: 3px solid var(--note-accent, var(--accent));
     background: var(--bg);
     text-decoration: none;
     color: var(--text);
@@ -247,13 +255,13 @@ const showToc = tocItems.length >= 3;
   .mini-note-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-md);
-    border-color: var(--accent);
+    border-color: var(--note-accent, var(--accent));
   }
 
   .mini-note-cluster {
     font-size: 0.72rem;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--note-accent, var(--accent));
     letter-spacing: 0.03em;
     text-transform: uppercase;
   }

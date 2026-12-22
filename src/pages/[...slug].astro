@@ -8,6 +8,7 @@ import NotesIndexLayout from '../layouts/NotesIndexLayout.astro';
 import NoteLayout from '../layouts/NoteLayout.astro';
 import CvLayout from '../layouts/CvLayout.astro';
 import {
+  buildClusterColorMap,
   buildNotesGraphData,
   getAllVaultEntries,
   getBacklinksMap,
@@ -31,6 +32,7 @@ export async function getStaticPaths() {
   const noteItems = entries.filter(
     (e) => e.data.section === 'notes' && e.data.permalink !== 'notes'
   );
+  const clusterColors = Object.fromEntries(buildClusterColorMap(noteItems));
 
   return entries
     .filter((entry) => {
@@ -81,6 +83,7 @@ export async function getStaticPaths() {
           noteItems: entry.data.permalink === 'notes' ? noteItems : [],
           siblingProjects,
           notesGraph,
+          clusterColors,
         },
       };
     });
@@ -97,6 +100,7 @@ interface Props {
   noteItems: VaultEntry[];
   siblingProjects: VaultEntry[];
   notesGraph?: NoteGraphData;
+  clusterColors: Record<string, string>;
 }
 
 const {
@@ -110,6 +114,7 @@ const {
   noteItems,
   siblingProjects,
   notesGraph,
+  clusterColors,
 } = Astro.props;
 
 const { Content, headings } = await render(entry);
@@ -130,6 +135,7 @@ const backlinksMap = new Map(backlinksList);
     entry={entry}
     headings={headings}
     referencedNotes={referencedNotes}
+    clusterColors={clusterColors}
     prevEssay={prevEssay}
     nextEssay={nextEssay}
   >

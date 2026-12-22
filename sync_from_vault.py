@@ -295,16 +295,13 @@ def load_vault_git_dates(vault: Path) -> tuple[dict[str, list[str]], dict[str, s
         return exact, historical_by_stem
 
     cur_date: str | None = None
-    skip_commit = False
 
     for line in proc.stdout.splitlines():
         if line.startswith("@@"):
             parts = line[2:].split("\t", 1)
             cur_date = parts[0][:10]
-            subject = parts[1] if len(parts) > 1 else ""
-            skip_commit = cur_date == "2026-10-19" and subject.startswith("chore:")
             continue
-        if skip_commit or not cur_date:
+        if not cur_date:
             continue
         rel = nfc(line.strip())
         if not rel:
@@ -314,18 +311,6 @@ def load_vault_git_dates(vault: Path) -> tuple[dict[str, list[str]], dict[str, s
             exact[rel] = [cur_date, cur_date]
         else:
             exact[rel][0] = cur_date
-
-        hist_stem: str | None = None
-        if rel.startswith(("🧭 Guide/", "🧭 Guides/")) and rel.endswith(".md"):
-            hist_stem = Path(rel).stem
-        elif rel.startswith(("_substack/PUB - ", "_substack/archive/PUB - ")) and rel.endswith(".md"):
-            name = Path(rel).stem
-            hist_stem = name[6:].strip() if name.startswith("PUB - ") else name
-        if hist_stem:
-            key = nfc(hist_stem).lower()
-            prev = historical_by_stem.get(key)
-            if prev is None or cur_date < prev:
-                historical_by_stem[key] = cur_date
 
     return exact, historical_by_stem
 
@@ -777,8 +762,8 @@ def transform_body(
     outbound_links = collect_outbound_links(text, connections)
     reading_time = compute_reading_time(text)
 
-    text = restore_code(text, code_store)
     text = re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+    text = restore_code(text, code_store)
 
     return {
         "body": text,
@@ -855,11 +840,12 @@ def build_redirects(entries: list[dict[str, object]]) -> list[str]:
 
 def collect_publishable_files(vault: Path) -> list[tuple[Path, str, str]]:
     found: list[tuple[Path, str, str]] = []
+    missing_required: list[str] = []
 
     for folder_name, section in FOLDER_MAP:
         folder = vault / folder_name
         if not folder.is_dir():
-            print(f"warning: missing folder {folder_name}")
+            missing_required.append(f"folder {folder_name}")
             continue
         for md in sorted(folder.rglob("*.md"), key=lambda p: nfc(str(p.relative_to(vault))).lower()):
             rel_parts = md.relative_to(vault).parts
@@ -872,7 +858,15 @@ def collect_publishable_files(vault: Path) -> list[tuple[Path, str, str]]:
         if fp.is_file():
             found.append((fp, nfc(filename), section))
         else:
-            print(f"warning: missing standalone file {filename}")
+            missing_required.append(f"standalone file {filename}")
+
+    if not (vault / ASSETS_DIR_NAME).is_dir():
+        missing_required.append(f"folder {ASSETS_DIR_NAME}")
+
+    if missing_required:
+        raise RuntimeError(
+            "Aborting sync to avoid wiping published output; missing: " + ", ".join(missing_required)
+        )
 
     return found
 
@@ -957,11 +951,16 @@ def main() -> int:
         by_stem.pop(amb, None)
 
     seen_outputs: set[tuple[str, str]] = set()
+    seen_permalinks: set[str] = set()
     for e in entries:
         key = (str(e["section"]), str(e["output_slug"]))
         if key in seen_outputs:
             raise RuntimeError(f"Duplicate output slug {key} for {e['rel_path']}")
         seen_outputs.add(key)
+        perm = str(e["permalink"])
+        if perm in seen_permalinks:
+            raise RuntimeError(f"Duplicate permalink '{perm}' for {e['rel_path']}")
+        seen_permalinks.add(perm)
 
     note_clusters, note_order = parse_notes_clusters(entries, by_rel, by_clean_rel, by_stem)
 
@@ -1113,6 +1112,45 @@ def main() -> int:
 
     redirects = build_redirects(entries)
 
+    # Copy only assets actually referenced by published pages, templates, or site.config.json
+    from urllib.parse import unquote
+    referenced_safe_assets: set[str] = set()
+    referenced_orig_assets: set[str] = set()
+    for item in prepared:
+        body_text = str(item["content"])
+        for m in re.finditer(r"\.\./_assets/([^)\s\"'?#]+)", body_text):
+            referenced_safe_assets.add(nfc(unquote(m.group(1))).lower())
+        for m in re.finditer(r"(?<![A-Za-z0-9._-])/assets/([^)\s\"'?#]+)", body_text):
+            ref = nfc(unquote(m.group(1))).lower()
+            referenced_orig_assets.add(ref)
+            referenced_safe_assets.add(ref)
+        for m in re.finditer(r'^bannerAsset:\s*"([^"]+)"', body_text, re.MULTILINE):
+            referenced_safe_assets.add(nfc(m.group(1)).lower())
+    template_blobs: list[str] = []
+    src_dir = REPO_ROOT / "src"
+    if src_dir.is_dir():
+        for tf in src_dir.rglob("*"):
+            if not tf.is_file() or "content" in tf.relative_to(src_dir).parts:
+                continue
+            if tf.suffix.lower() in {".astro", ".ts", ".js", ".mjs", ".css", ".json"}:
+                template_blobs.append(tf.read_text(encoding="utf-8", errors="ignore"))
+    cfg_file = REPO_ROOT / "site.config.json"
+    if cfg_file.is_file():
+        template_blobs.append(cfg_file.read_text(encoding="utf-8", errors="ignore"))
+    combined_templates = "\n".join(template_blobs).lower()
+    for orig_name, safe_name in asset_map.values():
+        for candidate in (orig_name.lower(), safe_name.lower()):
+            if re.search(rf"(?<![\w.\-]){re.escape(candidate)}(?![\w.\-])", combined_templates):
+                referenced_orig_assets.add(orig_name.lower())
+                referenced_safe_assets.add(safe_name.lower())
+                break
+    selected_assets = [
+        src
+        for src in asset_files
+        if asset_map[nfc(src.name).lower()][1].lower() in referenced_safe_assets
+        or asset_map[nfc(src.name).lower()][0].lower() in referenced_orig_assets
+    ]
+
     if not dry_run:
         clean_dir(CONTENT_ROOT, dry_run=False)
         clean_dir(PUBLIC_ASSETS, dry_run=False)
@@ -1121,7 +1159,7 @@ def main() -> int:
         CONTENT_ASSETS.mkdir(parents=True, exist_ok=True)
         PUBLIC_ASSETS.mkdir(parents=True, exist_ok=True)
 
-        for src in asset_files:
+        for src in selected_assets:
             orig_name, safe_name = asset_map[nfc(src.name).lower()]
             dst_content = CONTENT_ASSETS / safe_name
             dst_public = PUBLIC_ASSETS / orig_name
@@ -1150,7 +1188,7 @@ def main() -> int:
             astro_store.unlink()
 
     mode = "dry-run" if dry_run else "synced"
-    print(f"{mode}: {len(prepared)} markdown pages, {len(asset_files)} assets")
+    print(f"{mode}: {len(prepared)} markdown pages, {len(selected_assets)} assets")
     print("sections:", ", ".join(f"{k}={v}" for k, v in sorted(section_counts.items())))
     print(
         f"comments stripped: {total_comments}, "

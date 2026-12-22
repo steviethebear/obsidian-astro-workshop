@@ -256,12 +256,59 @@ export interface NoteGraphData {
   edges: NoteGraphEdge[];
 }
 
-const CLUSTER_PALETTE = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'];
+export const CLUSTER_PALETTE = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'] as const;
+export const DEFAULT_CLUSTER_NAME = 'More Notes';
+
+export function clusterKey(cluster?: string): string {
+  const raw = (cluster ?? '').trim() || DEFAULT_CLUSTER_NAME;
+  return clusterSlug(raw) || 'more-notes';
+}
+
+export interface ClusterGroup {
+  name: string;
+  slug: string;
+  accent: string;
+  notes: VaultEntry[];
+}
+
+export function groupNotesByCluster(noteEntries: VaultEntry[]): ClusterGroup[] {
+  const sorted = [...noteEntries].sort(
+    (a, b) =>
+      (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) ||
+      a.data.title.localeCompare(b.data.title)
+  );
+  const groups: ClusterGroup[] = [];
+  const bySlug = new Map<string, ClusterGroup>();
+  for (const note of sorted) {
+    const name = (note.data.cluster ?? '').trim() || DEFAULT_CLUSTER_NAME;
+    const slug = clusterKey(name);
+    let group = bySlug.get(slug);
+    if (!group) {
+      group = {
+        name,
+        slug,
+        accent: CLUSTER_PALETTE[groups.length % CLUSTER_PALETTE.length],
+        notes: [],
+      };
+      bySlug.set(slug, group);
+      groups.push(group);
+    }
+    group.notes.push(note);
+  }
+  return groups;
+}
+
+export function buildClusterColorMap(noteEntries: VaultEntry[]): Map<string, string> {
+  const clusterColorMap = new Map<string, string>();
+  for (const group of groupNotesByCluster(noteEntries)) {
+    clusterColorMap.set(group.slug, group.accent);
+  }
+  return clusterColorMap;
+}
 
 function nodeColorForEntry(entry: VaultEntry, clusterColorMap?: Map<string, string>): string {
   if (entry.data.section === 'notes') {
-    const slug = entry.data.cluster ? clusterSlug(entry.data.cluster) : 'other';
-    return clusterColorMap?.get(slug) ?? CLUSTER_PALETTE[0];
+    return clusterColorMap?.get(clusterKey(entry.data.cluster)) ?? CLUSTER_PALETTE[0];
   }
   if (entry.data.section === 'writing') return '#b45309';
   if (entry.data.section === 'projects') return '#6a4c93';
@@ -277,7 +324,7 @@ function nodeKindForEntry(entry: VaultEntry): string {
 
 function nodeClusterKey(entry: VaultEntry): string {
   if (entry.data.section === 'notes') {
-    return entry.data.cluster ? clusterSlug(entry.data.cluster) : 'other';
+    return clusterKey(entry.data.cluster);
   }
   return entry.data.section;
 }
@@ -325,15 +372,7 @@ export function buildNotesGraphData(
     }
   }
 
-  const clusterColorMap = new Map<string, string>();
-  for (const note of [...noteEntries].sort(
-    (a, b) => (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) || a.data.title.localeCompare(b.data.title)
-  )) {
-    const cKey = note.data.cluster ? clusterSlug(note.data.cluster) : 'other';
-    if (!clusterColorMap.has(cKey)) {
-      clusterColorMap.set(cKey, CLUSTER_PALETTE[clusterColorMap.size % CLUSTER_PALETTE.length]);
-    }
-  }
+  const clusterColorMap = buildClusterColorMap(noteEntries);
 
   const nodes: NoteGraphNode[] = Array.from(nodeMap.values()).map((entry) => ({
     id: entry.data.permalink,

@@ -2,7 +2,7 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import {
   getBacklinksMap,
-  clusterSlug,
+  groupNotesByCluster,
   getAllVaultEntries,
   toCanonicalUrl,
   type VaultEntry,
@@ -25,45 +25,28 @@ interface Props {
 }
 
 export async function getStaticPaths() {
-  const STACK_ACCENTS = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'];
   const allEntries = await getAllVaultEntries();
   const backlinksMap = getBacklinksMap(allEntries);
 
-  const notes = allEntries
-    .filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes')
-    .sort(
-      (a, b) =>
-        (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) ||
-        a.data.title.localeCompare(b.data.title)
-    );
+  const notes = allEntries.filter(
+    (e) => e.data.section === 'notes' && e.data.permalink !== 'notes'
+  );
+  const groups = groupNotesByCluster(notes);
 
-  const clusterOrder: string[] = [];
-  const grouped = new Map<string, VaultEntry[]>();
-  for (const note of notes) {
-    const cname = note.data.cluster ?? 'More Notes';
-    let list = grouped.get(cname);
-    if (!list) {
-      list = [];
-      grouped.set(cname, list);
-      clusterOrder.push(cname);
-    }
-    list.push(note);
-  }
-
-  const allClusters: ClusterSummary[] = clusterOrder.map((cname, idx) => ({
-    name: cname,
-    slug: clusterSlug(cname),
-    accent: STACK_ACCENTS[idx % STACK_ACCENTS.length],
-    count: (grouped.get(cname) ?? []).length,
+  const allClusters: ClusterSummary[] = groups.map((group) => ({
+    name: group.name,
+    slug: group.slug,
+    accent: group.accent,
+    count: group.notes.length,
   }));
 
-  return allClusters.map((cluster) => ({
-    params: { category: cluster.slug },
+  return groups.map((group) => ({
+    params: { category: group.slug },
     props: {
-      clusterName: cluster.name,
-      clusterSlugValue: cluster.slug,
-      accent: cluster.accent,
-      notes: grouped.get(cluster.name) ?? [],
+      clusterName: group.name,
+      clusterSlugValue: group.slug,
+      accent: group.accent,
+      notes: group.notes,
       allClusters,
       backlinksMap,
     } satisfies Props,

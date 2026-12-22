@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import BaseLayout from './BaseLayout.astro';
 import NoteGraph from '../components/NoteGraph.astro';
-import { clusterSlug, toCanonicalUrl, type NoteGraphData, type VaultEntry } from '../lib/content';
+import { groupNotesByCluster, toCanonicalUrl, type NoteGraphData, type VaultEntry } from '../lib/content';
 import { getEditorialImage } from '../lib/images';
 
 interface Props {
@@ -24,25 +24,8 @@ const leadCopy =
   rawIntro ||
   "Short, atomic working notes based on what I've been reading and thinking. (Each note is a live index card with a claim, context, connections, and source.)";
 
-const sortedNotes = [...notes].sort(
-  (a, b) => (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) || a.data.title.localeCompare(b.data.title)
-);
-
-const clusterOrder: string[] = [];
-const grouped = new Map<string, VaultEntry[]>();
-for (const note of sortedNotes) {
-  const cname = note.data.cluster ?? 'More Notes';
-  let list = grouped.get(cname);
-  if (!list) {
-    list = [];
-    grouped.set(cname, list);
-    clusterOrder.push(cname);
-  }
-  list.push(note);
-}
-
-const STACK_ACCENTS = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'];
-const defaultCountLabel = `${sortedNotes.length} notes · ${clusterOrder.length} stacks`;
+const clusterGroups = groupNotesByCluster(notes);
+const defaultCountLabel = `${notes.length} notes · ${clusterGroups.length} stacks`;
 ---
 
 <BaseLayout
@@ -82,7 +65,7 @@ const defaultCountLabel = `${sortedNotes.length} notes · ${clusterOrder.length}
           <input
             id="notes-filter-input"
             type="search"
-            placeholder={`Filter ${sortedNotes.length} notes across ${clusterOrder.length} stacks by claim or #tag…`}
+            placeholder={`Filter ${notes.length} notes across ${clusterGroups.length} stacks by claim or #tag…`}
             aria-label="Filter working notes by claim or tag"
           />
         </div>
@@ -108,11 +91,12 @@ const defaultCountLabel = `${sortedNotes.length} notes · ${clusterOrder.length}
       <button type="button" id="reset-notes-filters" class="btn-secondary">Reset filters</button>
     </div>
 
-    <div class="stacks-grid" data-total-notes={sortedNotes.length} data-total-stacks={clusterOrder.length}>
-      {clusterOrder.map((cname, cIdx) => {
-        const cSlug = clusterSlug(cname);
-        const accent = STACK_ACCENTS[cIdx % STACK_ACCENTS.length];
-        const clusterNotes = grouped.get(cname) ?? [];
+    <div class="stacks-grid" data-total-notes={notes.length} data-total-stacks={clusterGroups.length}>
+      {clusterGroups.map((group, cIdx) => {
+        const cname = group.name;
+        const cSlug = group.slug;
+        const accent = group.accent;
+        const clusterNotes = group.notes;
         const initialDepth = Math.min(clusterNotes.length, 3);
         return (
           <section
@@ -234,10 +218,11 @@ const defaultCountLabel = `${sortedNotes.length} notes · ${clusterOrder.length}
       hidden
       aria-label="Filtered working notes"
     >
-      {clusterOrder.flatMap((cname, cIdx) => {
-        const cSlug = clusterSlug(cname);
-        const accent = STACK_ACCENTS[cIdx % STACK_ACCENTS.length];
-        const clusterNotes = grouped.get(cname) ?? [];
+      {clusterGroups.flatMap((group) => {
+        const cname = group.name;
+        const cSlug = group.slug;
+        const accent = group.accent;
+        const clusterNotes = group.notes;
         return clusterNotes.map((note) => {
           const blCount = (backlinksMap.get(note.data.permalink) ?? []).length;
           const connCount = note.data.connections.length;

@@ -426,6 +426,8 @@ a.tag:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 1rem 1.15rem;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
   overflow-x: auto;
   margin: 1.35rem 0;
 }
@@ -435,6 +437,7 @@ a.tag:hover {
   color: inherit;
   padding: 0;
   font-size: 0.86rem;
+  white-space: inherit;
 }
 
 /* Horizontal rules */

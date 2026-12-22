@@ -3,7 +3,9 @@ import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
-  clusterSlug,
+  buildClusterColorMap,
+  CLUSTER_PALETTE,
+  clusterKey,
   getAllVaultEntries,
   getBacklinksMap,
   parseProjectsOverview,
@@ -58,25 +60,14 @@ const selectedNotes = (dynamicNoteLinks.length > 0
   : allEntries.filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes').slice(0, 6)
 ).filter((e): e is NonNullable<typeof e> => Boolean(e));
 
-const allNoteEntries = allEntries
-  .filter((e) => e.data.section === 'notes' && e.data.permalink !== 'notes')
-  .sort(
-    (a, b) =>
-      (a.data.clusterOrder ?? 999) - (b.data.clusterOrder ?? 999) ||
-      a.data.title.localeCompare(b.data.title)
-  );
+const allNoteEntries = allEntries.filter(
+  (e) => e.data.section === 'notes' && e.data.permalink !== 'notes'
+);
 const totalNotes = allNoteEntries.length;
 
-const STACK_ACCENTS = ['#0b6bcb', '#d9483b', '#3f7d58', '#6a4c93'];
-const clusterAccentMap = new Map<string, string>();
-for (const n of allNoteEntries) {
-  const cKey = clusterSlug(n.data.cluster ?? 'More Notes');
-  if (!clusterAccentMap.has(cKey)) {
-    clusterAccentMap.set(cKey, STACK_ACCENTS[clusterAccentMap.size % STACK_ACCENTS.length]);
-  }
-}
+const clusterAccentMap = buildClusterColorMap(allNoteEntries);
 const getNoteAccent = (cluster: string | undefined): string =>
-  clusterAccentMap.get(clusterSlug(cluster ?? 'More Notes')) ?? STACK_ACCENTS[0];
+  clusterAccentMap.get(clusterKey(cluster)) ?? CLUSTER_PALETTE[0];
 
 const featuredImg = featuredEssay ? getVaultAssetImage(featuredEssay.data.bannerAsset) : undefined;
 ---
