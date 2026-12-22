@@ -17,8 +17,25 @@ interface Props {
 const { entry, headings, referencedNotes, clusterColors, prevEssay, nextEssay } = Astro.props;
 const heroImg = getVaultAssetImage(entry.data.bannerAsset);
 const isReadingList = entry.data.permalink === SITE_CONFIG.readingListPermalink;
-const tocItems = headings.filter((h) => h.depth === 2);
-const showToc = tocItems.length >= 3;
+interface TocGroup {
+  slug: string;
+  text: string;
+  children: MarkdownHeading[];
+}
+
+const tocGroups: TocGroup[] = [];
+for (const h of headings) {
+  if (h.depth === 2) {
+    tocGroups.push({ slug: h.slug, text: h.text, children: [] });
+  } else if (h.depth === 3) {
+    if (tocGroups.length > 0) {
+      tocGroups[tocGroups.length - 1].children.push(h);
+    } else {
+      tocGroups.push({ slug: h.slug, text: h.text, children: [] });
+    }
+  }
+}
+const showToc = tocGroups.reduce((sum, g) => sum + 1 + g.children.length, 0) >= 3;
 ---
 
 <BaseLayout
@@ -69,9 +86,18 @@ const showToc = tocItems.length >= 3;
         <details class="essay-toc" data-pagefind-ignore>
           <summary>In this essay</summary>
           <ol>
-            {tocItems.map((item) => (
+            {tocGroups.map((item) => (
               <li>
                 <a href={`#${item.slug}`}>{item.text}</a>
+                {item.children.length > 0 && (
+                  <ul class="essay-toc-sub">
+                    {item.children.map((sub) => (
+                      <li>
+                        <a href={`#${sub.slug}`}>{sub.text}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ol>
@@ -204,6 +230,24 @@ const showToc = tocItems.length >= 3;
   .essay-toc a:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+
+  .essay-toc-sub {
+    margin: 0.35rem 0 0.15rem;
+    padding-left: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    list-style: disc;
+  }
+
+  .essay-toc-sub a {
+    font-size: 0.89rem;
+    color: var(--muted);
+  }
+
+  .essay-toc-sub a:hover {
+    color: var(--accent);
   }
 
   .essay-prose {
